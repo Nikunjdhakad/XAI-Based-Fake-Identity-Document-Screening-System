@@ -1,22 +1,46 @@
 .page {
-  padding: 32px;
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
-  max-width: 1100px;
+  padding: 32px; display: flex; flex-direction: column;
+  gap: 24px; max-width: 1120px; animation: fadeIn 0.2s ease;
 }
-
-.pageHeader { display: flex; justify-content: space-between; align-items: flex-start; }
+.pageHeader {
+  display: flex; justify-content: space-between;
+  align-items: flex-start; gap: 16px; flex-wrap: wrap;
+}
 .subtitle { color: var(--text-muted); font-size: 13px; margin-top: 4px; }
 
-.filters { display: flex; gap: 12px; flex-wrap: wrap; }
+.filters {
+  display: flex; gap: 12px; flex-wrap: wrap; align-items: center;
+}
+.searchWrap {
+  position: relative; display: flex; align-items: center;
+}
+.searchIcon {
+  position: absolute; left: 12px; color: var(--text-muted);
+  pointer-events: none;
+}
+.searchInput {
+  padding-left: 36px; min-width: 240px;
+}
+
+.tableCard { padding: 0; overflow: hidden; }
+.tableScroll { overflow-x: auto; }
+.actionLink {
+  font-size: 12px; font-weight: 500; color: var(--accent);
+  display: inline-flex; align-items: center; gap: 4px;
+}
 
 .stateMsg { padding: 20px; color: var(--text-muted); font-size: 13px; }
+.emptyState {
+  text-align: center; padding: 48px 20px;
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+}
+.emptyIcon { color: var(--text-muted); opacity: 0.3; }
 
 .pagination {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  justify-content: center;
-  padding-top: 8px;
+  display: flex; align-items: center; gap: 16px;
+  justify-content: center; padding-top: 8px;
+}
+.pageInfo {
+  font-size: 13px; color: var(--text-secondary);
+  font-family: var(--font-mono);
 }

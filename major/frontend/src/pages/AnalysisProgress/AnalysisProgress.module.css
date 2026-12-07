@@ -1,103 +1,89 @@
 .page {
-  padding: 32px;
-  max-width: 680px;
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
+  padding: 32px; max-width: 720px; display: flex;
+  flex-direction: column; gap: 24px; animation: fadeIn 0.2s ease;
 }
-
 .breadcrumb { font-size: 12px; color: var(--text-muted); display: flex; align-items: center; gap: 6px; }
 .breadcrumb a { color: var(--accent); }
 .sep { color: var(--text-muted); }
 
-.pageHeader { }
-.docName { color: var(--text-secondary); font-size: 13px; margin-top: 4px; }
-
+.pageHeader {}
+.docName { color: var(--text-secondary); font-size: 13px; margin-top: 4px; word-break: break-all; }
 .error {
-  color: var(--risk-high);
-  background: var(--risk-high-bg);
-  padding: 10px 14px;
-  border-radius: var(--radius);
-  font-size: 13px;
-  border: 1px solid rgba(239, 68, 68, 0.2);
+  color: var(--risk-high); background: var(--risk-high-bg);
+  padding: 10px 14px; border-radius: var(--radius); font-size: 13px;
+  border: 1px solid var(--risk-high-border);
+  display: flex; align-items: center; gap: 8px;
 }
 
+/* ── Status bar ── */
+.statusCard {
+  background: var(--bg-surface); border: 1px solid var(--border);
+  border-radius: var(--radius-lg); overflow: hidden;
+}
 .statusBar {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 14px 20px;
-  background: var(--bg-surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
+  display: flex; align-items: center; gap: 16px;
+  padding: 14px 20px; flex-wrap: wrap;
+}
+.taskStatus { font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+.taskStatus[data-status='QUEUED']              { color: var(--accent); }
+.taskStatus[data-status='PROCESSING']          { color: var(--risk-medium); }
+.taskStatus[data-status='COMPLETED']           { color: var(--risk-low); }
+.taskStatus[data-status='PARTIALLY_COMPLETED'] { color: var(--risk-medium); }
+.taskStatus[data-status='FAILED']              { color: var(--risk-high); }
+.elapsed { font-size: 12px; color: var(--text-muted); font-family: var(--font-mono); }
+
+.progressTrack {
+  height: 3px; background: var(--bg-surface-2); width: 100%; overflow: hidden;
+}
+.progressFill {
+  height: 100%; transition: width 0.5s ease;
 }
 
-.taskStatus {
-  font-size: 13px;
-  font-weight: 600;
-}
-.taskStatus[data-status='QUEUED']     { color: var(--accent); }
-.taskStatus[data-status='PROCESSING'] { color: var(--risk-medium); }
-.taskStatus[data-status='COMPLETED']  { color: var(--risk-low); }
-.taskStatus[data-status='FAILED']     { color: var(--risk-high); }
-
-.elapsed {
-  font-size: 12px;
-  color: var(--text-muted);
-  font-family: var(--font-mono);
-}
-
+/* ── Pipeline timeline ── */
 .pipeline {
-  display: flex;
-  flex-direction: column;
-  background: var(--bg-surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  overflow: hidden;
+  display: flex; flex-direction: column;
+  background: var(--bg-surface); border: 1px solid var(--border);
+  border-radius: var(--radius-lg); overflow: hidden;
 }
-
 .stage {
-  display: flex;
-  align-items: flex-start;
-  gap: 16px;
-  padding: 13px 20px;
-  border-bottom: 1px solid var(--border-light);
-  transition: background var(--transition);
+  display: flex; align-items: flex-start; gap: 16px;
+  padding: 14px 20px; border-bottom: 1px solid var(--border-light);
+  transition: background var(--transition); position: relative;
 }
 .stage:last-child { border-bottom: none; }
 
-.stageIcon {
-  width: 22px;
-  height: 22px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  font-size: 12px;
-  border-radius: 50%;
-  margin-top: 1px;
-  font-weight: 700;
+.stage::before {
+  content: ''; position: absolute; left: 30px;
+  top: 36px; bottom: -2px; width: 2px;
+  background: var(--border-light);
 }
+.stage:last-child::before { display: none; }
+.done::before   { background: var(--risk-low-border); }
+.active::before { background: var(--risk-medium-border); }
+.failed::before { background: var(--risk-high-border); }
 
-.done  .stageIcon { color: var(--risk-low);    background: var(--risk-low-bg); }
-.active .stageIcon { color: var(--risk-medium); background: var(--risk-medium-bg); }
-.pending .stageIcon { color: var(--text-muted); background: var(--bg-surface-2); }
+.stageIcon {
+  width: 22px; height: 22px; display: flex;
+  align-items: center; justify-content: center;
+  flex-shrink: 0; border-radius: 50%;
+  margin-top: 1px; position: relative; z-index: 1;
+}
+.done    .stageIcon { color: var(--risk-low);    background: var(--risk-low-bg); }
+.active  .stageIcon { color: var(--risk-medium); background: var(--risk-medium-bg); animation: pulse 2s infinite; }
+.failed  .stageIcon { color: var(--risk-high);   background: var(--risk-high-bg); }
+.pending .stageIcon { color: var(--text-muted);  background: var(--bg-surface-2); }
 
 .stageBody { flex: 1; }
-
 .stageLabel { font-size: 13px; font-weight: 500; }
 .done    .stageLabel { color: var(--text-primary); }
 .active  .stageLabel { color: var(--risk-medium); }
+.failed  .stageLabel { color: var(--risk-high); }
 .pending .stageLabel { color: var(--text-muted); }
-
 .stageDesc { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
 
 .note {
-  font-size: 12px;
-  color: var(--text-muted);
-  padding: 12px 16px;
-  background: var(--bg-surface-2);
-  border-radius: var(--radius);
-  border-left: 3px solid var(--border);
+  font-size: 12px; color: var(--text-muted);
+  padding: 12px 16px; background: var(--bg-surface-2);
+  border-radius: var(--radius); border-left: 3px solid var(--accent-border);
   line-height: 1.7;
 }

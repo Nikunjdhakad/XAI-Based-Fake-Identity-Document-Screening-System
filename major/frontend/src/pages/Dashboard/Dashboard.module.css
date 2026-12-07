@@ -1,66 +1,94 @@
 .page {
-  padding: 32px;
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
-  max-width: 1100px;
+  padding: 32px; display: flex; flex-direction: column;
+  gap: 24px; max-width: 1120px; animation: fadeIn 0.2s ease;
 }
-
 .pageHeader {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
+  display: flex; align-items: flex-start;
+  justify-content: space-between; gap: 16px; flex-wrap: wrap;
 }
-
-.subtitle {
-  color: var(--text-muted);
-  margin-top: 4px;
-  font-size: 13px;
-}
+.subtitle { color: var(--text-muted); margin-top: 4px; font-size: 13px; }
 
 .stats {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-  gap: 16px;
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px;
+}
+@media (max-width: 900px) {
+  .stats { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 520px) {
+  .stats { grid-template-columns: 1fr; }
 }
 
+.statCard {
+  background: var(--bg-surface); border: 1px solid var(--border);
+  border-radius: var(--radius-lg); padding: 20px;
+  display: flex; align-items: flex-start; gap: 14px;
+  transition: border-color var(--transition);
+}
+.statCard:hover { border-color: var(--accent-border); }
+
+.statIcon {
+  width: 40px; height: 40px; border-radius: var(--radius);
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+}
+.statIcon.blue   { background: var(--accent-bg);       color: var(--accent); }
+.statIcon.red    { background: var(--risk-high-bg);     color: var(--risk-high); }
+.statIcon.green  { background: var(--risk-low-bg);      color: var(--risk-low); }
+.statIcon.amber  { background: var(--risk-medium-bg);   color: var(--risk-medium); }
+
+.statLabel {
+  font-size: 11px; font-weight: 600; text-transform: uppercase;
+  letter-spacing: 0.06em; color: var(--text-muted); margin-bottom: 6px;
+}
 .statValue {
-  font-size: 36px;
-  font-weight: 700;
-  color: var(--text-primary);
-  margin-top: 10px;
-  font-family: var(--font-mono);
-  letter-spacing: -1px;
+  font-size: 28px; font-weight: 700; color: var(--text-primary);
+  font-family: var(--font-mono); letter-spacing: -1px; line-height: 1;
 }
-
+.statHint {
+  font-size: 11px; color: var(--text-muted); margin-top: 4px;
+}
 .statStatus {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--risk-low);
-  margin-top: 10px;
+  font-size: 13px; font-weight: 600; color: var(--risk-low); line-height: 1;
+  display: flex; align-items: center; gap: 6px; margin-top: 6px;
+}
+.statusDot {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--risk-low); animation: pulse 2s infinite;
 }
 
+/* ── Distribution bar ── */
+.distCard {
+  background: var(--bg-surface); border: 1px solid var(--border);
+  border-radius: var(--radius-lg); padding: 16px 20px;
+  display: flex; flex-direction: column; gap: 12px;
+}
+.distHeader {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; flex-wrap: wrap;
+}
+.distTitle { font-size: 12px; font-weight: 600; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.06em; }
+.distLegend { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); }
+.distLegendItem { display: flex; align-items: center; gap: 6px; }
+.distDot { width: 8px; height: 8px; border-radius: 50%; }
+.distBar {
+  height: 8px; border-radius: 100px; background: var(--bg-surface-2);
+  overflow: hidden; display: flex; gap: 2px;
+}
+.distSeg { height: 100%; transition: width 0.4s ease; }
+
+.tableCard { padding: 0; overflow: hidden; }
 .tableHeader {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 16px 20px;
-  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 16px 20px; border-bottom: 1px solid var(--border);
 }
-
-.stateMsg {
-  padding: 20px;
-  color: var(--text-muted);
-  font-size: 13px;
+.tableScroll { overflow-x: auto; }
+.actionLink {
+  font-size: 12px; font-weight: 500; color: var(--accent);
+  display: inline-flex; align-items: center; gap: 4px;
 }
-
+.stateMsg { padding: 20px; color: var(--text-muted); font-size: 13px; }
 .empty {
-  text-align: center;
-  padding: 48px 20px;
-  color: var(--text-muted);
-  font-size: 13px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+  text-align: center; padding: 48px 20px; color: var(--text-muted);
+  font-size: 13px; display: flex; flex-direction: column; align-items: center;
 }
+.emptyIcon { color: var(--text-muted); opacity: 0.3; margin-bottom: 12px; }

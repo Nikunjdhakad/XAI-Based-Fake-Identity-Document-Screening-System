@@ -244,7 +244,7 @@ public class ReportService {
                     y -= 5;
 
                     // Explanations
-                    List<String> explanations = parseStringArray(risk.getExplanationJson());
+                    List<String> explanations = JsonParseUtil.parseStringArray(risk.getExplanationJson(), objectMapper);
                     if (!explanations.isEmpty()) {
                         y = writeSubHeader(cs, helveticaBold, "Explanations", margin, y);
                         for (String exp : explanations) {
@@ -254,7 +254,7 @@ public class ReportService {
                     }
 
                     // Module contributions
-                    Map<String, Object> contributions = parseObject(risk.getModuleContributionsJson());
+                    Map<String, Object> contributions = JsonParseUtil.parseObject(risk.getModuleContributionsJson(), objectMapper);
                     if (!contributions.isEmpty()) {
                         y = writeSubHeader(cs, helveticaBold, "Module Contributions", margin, y);
                         for (Map.Entry<String, Object> entry : contributions.entrySet()) {
@@ -302,7 +302,7 @@ public class ReportService {
                     if (m.getEvidenceScore() != null) {
                         y = writeRow(cs, helvetica, "Evidence Score", (m.getEvidenceScore().doubleValue() * 100) + "/100", margin, y, width);
                     }
-                    int anomalyCount = parseArray(m.getAnomaliesJson()).size();
+                    int anomalyCount = JsonParseUtil.parseArray(m.getAnomaliesJson(), objectMapper).size();
                     y = writeRow(cs, helvetica, "Anomalies Found", String.valueOf(anomalyCount), margin, y, width);
                     y -= 5;
                 }

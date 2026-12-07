@@ -2,20 +2,23 @@ import {
   type ChangeEvent,
   type DragEvent,
   type FormEvent,
+  useEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { AlertCircle, FileText, ScanFace, ShieldCheck, Upload as UploadIcon, X } from 'lucide-react';
 import { api, ApiException } from '../../api/client';
 import type { DocumentResponse } from '../../types';
 import styles from './Upload.module.css';
 
 const DOC_TYPES = [
-  'IDENTITY',
-  'CERTIFICATE',
-  'EXPERIENCE',
-  'INSTITUTIONAL',
-  'REPORT',
+  { value: 'IDENTITY',      label: 'Identity' },
+  { value: 'CERTIFICATE',   label: 'Certificate' },
+  { value: 'EXPERIENCE',    label: 'Experience' },
+  { value: 'INSTITUTIONAL', label: 'Institutional' },
+  { value: 'REPORT',        label: 'Report' },
 ];
 
 const ALLOWED_MIME = ['application/pdf', 'image/jpeg', 'image/png'];
@@ -25,6 +28,11 @@ function formatBytes(b: number) {
   if (b < 1024) return `${b} B`;
   if (b < 1024 * 1024) return `${(b / 1024).toFixed(0)} KB`;
   return `${(b / 1024 / 1024).toFixed(1)} MB`;
+}
+
+function isImageFile(f: File | null): boolean {
+  if (!f) return false;
+  return f.type.startsWith('image/') || /\.(jpg|jpeg|png)$/i.test(f.name);
 }
 
 export function Upload() {
@@ -39,9 +47,30 @@ export function Upload() {
   const faceRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
 
+  const filePreview = useMemo(
+    () => (file && isImageFile(file) ? URL.createObjectURL(file) : null),
+    [file],
+  );
+  const facePreview = useMemo(
+    () => (faceFile && isImageFile(faceFile) ? URL.createObjectURL(faceFile) : null),
+    [faceFile],
+  );
+
+  useEffect(() => {
+    return () => {
+      if (filePreview) URL.revokeObjectURL(filePreview);
+    };
+  }, [filePreview]);
+
+  useEffect(() => {
+    return () => {
+      if (facePreview) URL.revokeObjectURL(facePreview);
+    };
+  }, [facePreview]);
+
   function validateFile(f: File): boolean {
     if (!ALLOWED_MIME.includes(f.type) && !ALLOWED_EXT.test(f.name)) {
-      setError(`Unsupported file type. Allowed: PDF, JPG, PNG.`);
+      setError('Unsupported file type. Allowed: PDF, JPG, PNG.');
       return false;
     }
     if (f.size > 20 * 1024 * 1024) {
@@ -93,14 +122,17 @@ export function Upload() {
     <div className={styles.page}>
       <div className={styles.pageHeader}>
         <h1>New Screening</h1>
-        <p className={styles.subtitle}>Upload a document to begin multi-signal analysis</p>
+        <p className={styles.subtitle}>Upload a document to begin multi-signal forensic analysis</p>
       </div>
 
       <form onSubmit={handleSubmit} className={styles.form} noValidate>
         <div className={styles.grid}>
-          {/* Main document */}
+          {/* ── Document file section ── */}
           <div className={styles.section}>
-            <h3 className={styles.sectionTitle}>Document File</h3>
+            <h3 className={styles.sectionTitle}>
+              <FileText size={16} className={styles.sectionIcon} />
+              Document File
+            </h3>
 
             <div
               className={`${styles.dropZone} ${dragging ? styles.dragging : ''} ${file ? styles.hasFile : ''}`}
@@ -111,23 +143,17 @@ export function Upload() {
               role="button"
               tabIndex={0}
               aria-label="Upload document — click or drag and drop"
-              onKeyDown={e => e.key === 'Enter' && fileRef.current?.click()}
+              onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && fileRef.current?.click()}
             >
-              <input
-                ref={fileRef}
-                type="file"
-                accept=".pdf,.jpg,.jpeg,.png"
-                hidden
-                onChange={onFileChange}
-              />
+              <input ref={fileRef} type="file" accept=".pdf,.jpg,.jpeg,.png" hidden onChange={onFileChange} />
               {file ? (
                 <div className={styles.fileInfo}>
-                  <span className={styles.fileIcon}>📄</span>
+                  <div className={styles.fileIconWrap}>
+                    {filePreview ? <img src={filePreview} alt="" className={styles.thumbImg} /> : <FileText size={18} />}
+                  </div>
                   <div className={styles.fileText}>
                     <div className={styles.fileName}>{file.name}</div>
-                    <div className={styles.fileMeta}>
-                      {formatBytes(file.size)} &middot; {file.type || 'file'}
-                    </div>
+                    <div className={styles.fileMeta}>{formatBytes(file.size)} · {file.type || 'file'}</div>
                   </div>
                   <button
                     type="button"
@@ -135,41 +161,46 @@ export function Upload() {
                     onClick={e => { e.stopPropagation(); setFile(null); if (fileRef.current) fileRef.current.value = ''; }}
                     aria-label="Remove file"
                   >
-                    ✕
+                    <X size={16} />
                   </button>
                 </div>
               ) : (
                 <div className={styles.dropPrompt}>
-                  <span className={styles.dropIcon}>↑</span>
+                  <UploadIcon size={28} className={styles.dropIcon} />
                   <span className={styles.dropMain}>Drop document here or click to browse</span>
-                  <span className={styles.dropSub}>PDF, JPG, PNG &middot; Max 20 MB</span>
+                  <span className={styles.dropSub}>PDF, JPG, PNG · Max 20 MB</span>
                 </div>
               )}
             </div>
 
+            {filePreview && (
+              <div className={styles.previewBox}>
+                <img src={filePreview} alt="Document preview" className={styles.previewImg} />
+              </div>
+            )}
+
             <div className={styles.fields}>
               <div className={styles.field}>
-                <label htmlFor="docType" className="label">Document Type</label>
-                <select
-                  id="docType"
-                  value={docType}
-                  onChange={e => setDocType(e.target.value)}
-                  style={{ width: '100%' }}
-                >
+                <span className="label">Document Type</span>
+                <div className={styles.typeGrid} role="radiogroup" aria-label="Document Type">
                   {DOC_TYPES.map(t => (
-                    <option key={t} value={t}>
-                      {t.charAt(0) + t.slice(1).toLowerCase()}
-                    </option>
+                    <button
+                      key={t.value}
+                      type="button"
+                      className={`${styles.typeCard} ${docType === t.value ? styles.selected : ''}`}
+                      onClick={() => setDocType(t.value)}
+                      role="radio"
+                      aria-checked={docType === t.value}
+                    >
+                      {t.label}
+                    </button>
                   ))}
-                </select>
+                </div>
               </div>
 
               <div className={styles.field}>
                 <label htmlFor="description" className="label">
-                  Description{' '}
-                  <span style={{ color: 'var(--text-muted)', textTransform: 'none', letterSpacing: 0 }}>
-                    (optional)
-                  </span>
+                  Description <span style={{ color: 'var(--text-muted)', textTransform: 'none', letterSpacing: 0 }}>(optional)</span>
                 </label>
                 <textarea
                   id="description"
@@ -183,15 +214,15 @@ export function Upload() {
             </div>
           </div>
 
-          {/* Reference face */}
+          {/* ── Reference face section ── */}
           <div className={styles.section}>
             <h3 className={styles.sectionTitle}>
-              Reference Face{' '}
-              <span className={styles.optional}>— Optional</span>
+              <ScanFace size={16} className={styles.sectionIcon} />
+              Reference Face <span className={styles.optional}>— Optional</span>
             </h3>
             <p className={styles.sectionDesc}>
-              Provide a reference photo to enable face verification. If omitted, that
-              module will be marked Not Applicable.
+              Provide a reference portrait to enable biometric face verification against
+              the photo on the document. If omitted, that module will be marked Not Applicable.
             </p>
 
             <div
@@ -200,46 +231,63 @@ export function Upload() {
               role="button"
               tabIndex={0}
               aria-label="Upload reference face photo"
-              onKeyDown={e => e.key === 'Enter' && faceRef.current?.click()}
+              onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && faceRef.current?.click()}
             >
-              <input
-                ref={faceRef}
-                type="file"
-                accept=".jpg,.jpeg,.png"
-                hidden
-                onChange={e => { const f = e.target.files?.[0]; setFaceFile(f ?? null); }}
-              />
+              <input ref={faceRef} type="file" accept=".jpg,.jpeg,.png" hidden onChange={e => { const f = e.target.files?.[0]; setFaceFile(f ?? null); }} />
               {faceFile ? (
                 <div className={styles.fileInfo}>
-                  <span>🖼 {faceFile.name}</span>
+                  {facePreview ? (
+                    <img src={facePreview} alt="Reference face preview" className={styles.faceThumb} />
+                  ) : (
+                    <ScanFace size={16} className={styles.faceIcon} />
+                  )}
+                  <div className={styles.fileText}>
+                    <div className={styles.fileName}>{faceFile.name}</div>
+                    <div className={styles.fileMeta}>{formatBytes(faceFile.size)}</div>
+                  </div>
                   <button
                     type="button"
                     className={styles.clearBtn}
                     onClick={e => { e.stopPropagation(); setFaceFile(null); if (faceRef.current) faceRef.current.value = ''; }}
+                    aria-label="Remove reference face"
                   >
-                    ✕
+                    <X size={14} />
                   </button>
                 </div>
               ) : (
-                <span className={styles.dropSub}>
-                  Click to add reference face (JPG, PNG)
-                </span>
+                <>
+                  <ScanFace size={16} className={styles.faceIcon} />
+                  <span>Click to add reference face (JPG, PNG)</span>
+                </>
               )}
+            </div>
+
+            <div className={styles.pipelineHint}>
+              <div className={styles.pipelineHintTitle}>
+                <ShieldCheck size={13} style={{ color: 'var(--accent)' }} />
+                6-Signal Screening Pipeline
+              </div>
+              Documents are evaluated across OCR extraction, ELA/noise image forensics,
+              metadata inspection, identity field consistency, optional face matching,
+              and frequency-domain AI manipulation screening.
             </div>
           </div>
         </div>
 
         {error && (
-          <p className={styles.error} role="alert">{error}</p>
+          <div className={styles.error} role="alert">
+            <AlertCircle size={16} style={{ flexShrink: 0 }} />
+            {error}
+          </div>
         )}
 
         <div className={styles.actions}>
-          <button
-            type="submit"
-            className="btn btn-primary"
-            disabled={!file || loading}
-          >
-            {loading ? 'Uploading…' : '↑ Upload & Begin Screening'}
+          <button type="submit" className="btn btn-primary" disabled={!file || loading}>
+            {loading ? (
+              <><span className="spinner" /> Uploading…</>
+            ) : (
+              <><UploadIcon size={16} /> Upload &amp; Continue</>
+            )}
           </button>
         </div>
       </form>

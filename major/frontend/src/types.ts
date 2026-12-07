@@ -172,3 +172,11 @@ export interface ReportResponse {
   generatedAt: string;
   downloadUrl: string;
 }
+
+export interface HealthStatus {
+  status: string;
+  service: string;
+  timestamp: string;
+  database: string;
+  aiService: string;
+}

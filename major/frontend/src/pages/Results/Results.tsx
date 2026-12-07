@@ -1,21 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import {
+  ArrowLeft, BrainCircuit, Check, ChevronDown, Database,
+  Download, FileSearch, FileText, Fingerprint, Loader2,
+  ScanFace, Shield, X,
+} from 'lucide-react';
 import { api } from '../../api/client';
+import ErrorMessage from '../../components/ErrorMessage/ErrorMessage';
 import { RiskBadge } from '../../components/RiskBadge/RiskBadge';
 import { StatusBadge } from '../../components/StatusBadge/StatusBadge';
 import { parseArray, parseObject, parseRegions, parseStringArray, safePromise } from '../../utils/jsonUtils';
 import type {
-  AiManipulationResponse,
-  AnalysisTaskResponse,
-  DocumentResponse,
-  FaceVerificationResponse,
-  ForensicResultResponse,
-  IdentityConsistencyResponse,
-  MetadataResultResponse,
-  OcrResultResponse,
-  ReportResponse,
-  RiskAssessmentResponse,
-  SuspiciousRegion,
+  AiManipulationResponse, AnalysisTaskResponse, DocumentResponse,
+  FaceVerificationResponse, ForensicResultResponse, IdentityConsistencyResponse,
+  MetadataResultResponse, OcrResultResponse, ReportResponse,
+  RiskAssessmentResponse, SuspiciousRegion,
 } from '../../types';
 import styles from './Results.module.css';
 
@@ -50,38 +49,59 @@ function moduleRiskLabel(score: number | null): string {
 }
 
 // ---------------------------------------------------------------------------
+// Risk Gauge
+// ---------------------------------------------------------------------------
+
+function RiskGauge({ score, level }: { score: number | null; level: string | null }) {
+  const pct = score != null ? Math.round(score * 100) : 0;
+  const circumference = 2 * Math.PI * 34;
+  const offset = circumference - (pct / 100) * circumference;
+  const color = level === 'HIGH' ? 'var(--risk-high)'
+    : level === 'MEDIUM' ? 'var(--risk-medium)'
+    : level === 'LOW' ? 'var(--risk-low)'
+    : 'var(--text-muted)';
+
+  return (
+    <div className={styles.gauge}>
+      <svg className={styles.gaugeSvg} width="80" height="80" viewBox="0 0 80 80">
+        <circle className={styles.gaugeTrack} cx="40" cy="40" r="34" />
+        <circle
+          className={styles.gaugeValue}
+          cx="40" cy="40" r="34"
+          stroke={color}
+          strokeDasharray={circumference}
+          strokeDashoffset={score != null ? offset : circumference}
+        />
+      </svg>
+      <div className={styles.gaugeCenter}>
+        <span className={styles.gaugeScore} style={{ color }}>{score != null ? pct : '—'}</span>
+        <span className={styles.gaugeLabel}>Risk</span>
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
 // Suspicious Region Overlay
 // ---------------------------------------------------------------------------
 
-interface RegionOverlayProps {
-  regions: SuspiciousRegion[];
-}
-
-function RegionOverlay({ regions }: RegionOverlayProps) {
+function RegionOverlay({ regions }: { regions: SuspiciousRegion[] }) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const [activeIndex, setActiveIndex] = useState<number | null>(null);
 
-  if (regions.length === 0) {
-    return (
-      <div className={styles.noRegions}>
-        No suspicious regions detected.
-      </div>
-    );
-  }
+  if (regions.length === 0) return <div className={styles.noRegions}>No suspicious regions detected.</div>;
 
-  // We don't have the actual document image URL from the API,
-  // so we render a schematic representation showing the regions
-  // relative to a representative 595×842 (A4) canvas.
   const W = 595;
   const H = 842;
 
   const sourceColors: Record<string, string> = {
-    FORENSICS_ELA:         '#f59e0b',
-    FORENSICS_NOISE:       '#3b82f6',
-    FORENSICS_EDGE:        '#8b5cf6',
+    FORENSICS_ELA: '#f59e0b',
+    FORENSICS_NOISE: '#3b82f6',
+    FORENSICS_EDGE: '#8b5cf6',
     AI_MANIPULATION_SPECTRAL_ANALYSIS: '#ef4444',
-    AI_MANIPULATION_JPEG_GHOST:        '#f97316',
+    AI_MANIPULATION_JPEG_GHOST: '#f97316',
     AI_MANIPULATION_GRADIENT_CONSISTENCY: '#ec4899',
-    AI_MANIPULATION_TEXTURE_REGULARITY:  '#14b8a6',
+    AI_MANIPULATION_TEXTURE_REGULARITY: '#14b8a6',
   };
 
   function regionColor(source: string): string {
@@ -98,39 +118,71 @@ function RegionOverlay({ regions }: RegionOverlayProps) {
 
   return (
     <div className={styles.regionContainer}>
-      <div className={styles.regionCanvas} ref={containerRef} style={{ aspectRatio: `${W}/${H}` }}>
-        {/* Document outline */}
-        <div className={styles.docOutline} />
-        {/* Region boxes */}
-        {regions.map((r, i) => {
-          const left   = (r.x / W) * 100;
-          const top    = (r.y / H) * 100;
-          const width  = (r.width  / W) * 100;
-          const height = (r.height / H) * 100;
-          const color  = regionColor(r.source);
-          return (
-            <div
-              key={i}
-              className={styles.regionBox}
-              style={{
-                left:   `${left}%`,
-                top:    `${top}%`,
-                width:  `${Math.max(width, 1)}%`,
-                height: `${Math.max(height, 1)}%`,
-                borderColor: color,
-                boxShadow: `0 0 0 1px ${color}22`,
-              }}
-              title={`${r.source}: ${r.description} (conf: ${(r.confidence * 100).toFixed(0)}%)`}
-            >
-              <span className={styles.regionLabel} style={{ background: color }}>
-                {shortSource(r.source)} {(r.confidence * 100).toFixed(0)}%
-              </span>
-            </div>
-          );
-        })}
+      <div className={styles.regionWorkspace}>
+        <div className={styles.regionCanvas} ref={containerRef} style={{ aspectRatio: `${W}/${H}` }}>
+          <div className={styles.docOutline} />
+          {regions.map((r, i) => {
+            const left   = (r.x / W) * 100;
+            const top    = (r.y / H) * 100;
+            const width  = (r.width  / W) * 100;
+            const height = (r.height / H) * 100;
+            const color  = regionColor(r.source);
+            const isActive = activeIndex === i;
+            return (
+              <div
+                key={i}
+                className={`${styles.regionBox} ${isActive ? styles.regionBoxActive : ''}`}
+                style={{
+                  left: `${left}%`, top: `${top}%`,
+                  width: `${Math.max(width, 2)}%`, height: `${Math.max(height, 2)}%`,
+                  borderColor: color,
+                  boxShadow: isActive ? `0 0 0 2px ${color}66, 0 0 12px ${color}55` : `0 0 0 1px ${color}22`,
+                }}
+                onMouseEnter={() => setActiveIndex(i)}
+                onMouseLeave={() => setActiveIndex(null)}
+                onClick={() => setActiveIndex(isActive ? null : i)}
+                title={`${r.source}: ${r.description} (conf: ${(r.confidence * 100).toFixed(0)}%)`}
+              >
+                <span className={styles.regionLabel} style={{ background: color }}>
+                  {shortSource(r.source)} {(r.confidence * 100).toFixed(0)}%
+                </span>
+              </div>
+            );
+          })}
+        </div>
+
+        <div className={styles.regionList}>
+          {regions.map((r, i) => {
+            const color = regionColor(r.source);
+            const isActive = activeIndex === i;
+            return (
+              <button
+                key={i}
+                type="button"
+                className={`${styles.regionCard} ${isActive ? styles.regionCardActive : ''}`}
+                onMouseEnter={() => setActiveIndex(i)}
+                onMouseLeave={() => setActiveIndex(null)}
+                onClick={() => setActiveIndex(isActive ? null : i)}
+              >
+                <div className={styles.regionCardTop}>
+                  <span className={styles.regionCardSource}>
+                    <span className={styles.legendDot} style={{ background: color }} />
+                    {r.source.replace(/_/g, ' ')}
+                  </span>
+                  <span className={styles.regionCardConf}>
+                    {(r.confidence * 100).toFixed(0)}% conf
+                  </span>
+                </div>
+                <div className={styles.regionCardDesc}>{r.description}</div>
+                <div className={styles.regionCardCoords}>
+                  x:{Math.round(r.x)} y:{Math.round(r.y)} · {Math.round(r.width)}×{Math.round(r.height)}px
+                </div>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
-      {/* Legend */}
       <div className={styles.regionLegend}>
         {Array.from(new Set(regions.map(r => r.source))).map(source => (
           <div key={source} className={styles.legendItem}>
@@ -142,6 +194,17 @@ function RegionOverlay({ regions }: RegionOverlayProps) {
     </div>
   );
 }
+
+// ---------------------------------------------------------------------------
+// Module icons
+// ---------------------------------------------------------------------------
+
+const MODULE_ICONS: Record<string, typeof FileSearch> = {
+  ocr: FileSearch, forensics: Fingerprint, metadata: Database,
+  identity: Shield, face: ScanFace, ai: BrainCircuit,
+};
+
+const ALL_MODULE_KEYS = ['ocr', 'forensics', 'metadata', 'identity', 'face', 'ai'] as const;
 
 // ---------------------------------------------------------------------------
 // Main Results page
@@ -162,13 +225,12 @@ export function Results() {
   const [report,   setReport]   = useState(null as ReportResponse | null);
   const [openMods, setOpenMods] = useState({} as { [k: string]: boolean });
   const [error,    setError]    = useState('');
+  const [downloadError, setDownloadError] = useState('');
   const [downloading, setDownloading] = useState(false);
 
   useEffect(() => {
     if (!id) return;
-
     const safe = safePromise;
-
     Promise.all([
       api.get(`/documents/${id}`) as Promise<DocumentResponse>,
       safe(api.get(`/documents/${id}/analysis`) as Promise<AnalysisTaskResponse>),
@@ -181,16 +243,18 @@ export function Results() {
       safe(api.get(`/documents/${id}/analysis/ai-manipulation`) as Promise<AiManipulationResponse>),
       safe(api.get(`/documents/${id}/analysis/report`) as Promise<ReportResponse>),
     ]).then(([d, t, r, o, m, ident, f, fc, ai, rpt]) => {
-      setDoc(d);
-      setTask(t);
-      setRisk(r);
-      setOcr(o);
-      setMeta(m);
-      setIdentity(ident);
-      setForensics(f);
-      setFace(fc);
-      setAiManip(ai);
-      setReport(rpt);
+      setDoc(d); setTask(t); setRisk(r); setOcr(o); setMeta(m);
+      setIdentity(ident); setForensics(f); setFace(fc); setAiManip(ai); setReport(rpt);
+
+      // Evidence-first: auto-expand modules with elevated scores or failures
+      const autoOpen: { [k: string]: boolean } = {};
+      if ((f?.riskScore ?? 0) >= 0.34 || f?.status === 'FAILED') autoOpen['forensics'] = true;
+      if ((m?.evidenceScore ?? 0) >= 0.34 || m?.status === 'FAILED') autoOpen['metadata'] = true;
+      if (ident?.consistent === false || ident?.status === 'FAILED') autoOpen['identity'] = true;
+      if (fc?.status === 'POSSIBLE_MISMATCH' || fc?.status === 'FAILED') autoOpen['face'] = true;
+      if ((ai?.riskScore ?? 0) >= 0.34 || ai?.status === 'FAILED') autoOpen['ai'] = true;
+      if (o?.status === 'FAILED') autoOpen['ocr'] = true;
+      setOpenMods(autoOpen);
     }).catch(e => setError(e.message));
   }, [id]);
 
@@ -200,115 +264,88 @@ export function Results() {
   ];
 
   const explanations  = parseStringArray(risk?.explanationJson);
-  // contributions is available for future UI use (module contribution breakdown)
   const contributions = parseObject(risk?.moduleContributionsJson) as { [k: string]: number | null };
-  void contributions;
 
-  function toggle(key: string) {
-    setOpenMods(prev => ({ ...prev, [key]: !prev[key] }));
+  function toggle(key: string) { setOpenMods(prev => ({ ...prev, [key]: !prev[key] })); }
+
+  const anyOpen = ALL_MODULE_KEYS.some(k => openMods[k]);
+  function toggleAll() {
+    const nextState = !anyOpen;
+    const next: { [k: string]: boolean } = {};
+    for (const k of ALL_MODULE_KEYS) next[k] = nextState;
+    setOpenMods(next);
   }
 
   async function handleDownloadReport() {
     if (!id || downloading) return;
     setDownloading(true);
+    setDownloadError('');
     try {
       const filename = `VeriLens_Report_${doc?.filename ?? id}.pdf`;
       await api.download(`/documents/${id}/analysis/report/download`, filename);
     } catch (e) {
-      const msg = e instanceof Error ? e.message : 'Download failed';
-      alert(`Report download failed: ${msg}`);
+      setDownloadError(e instanceof Error ? e.message : 'Report download failed.');
     } finally {
       setDownloading(false);
     }
   }
 
-  if (error) return <div className={styles.state} style={{ color: 'var(--risk-high)' }}>{error}</div>;
-  if (!doc)  return <div className={styles.state}>Loading…</div>;
+  if (error) return <div className={styles.page}><ErrorMessage message={error} /></div>;
+  if (!doc)  return <div className={styles.state}><span className="spinner spinner--lg" /> Loading screening results…</div>;
 
   const analysisComplete = doc.status === 'COMPLETED' || doc.status === 'PARTIALLY_COMPLETED';
   const reportAvailable = report != null;
 
-  // ── Module summary rows ──────────────────────────────────────────────────
-
   const MODULE_ROWS = [
-    {
-      key: 'ocr',
-      label: 'OCR',
-      status: ocr?.status ?? null,
-      score: null,
-      detail: ocr ? `${ocr.pageCount ?? 0} page(s), confidence: ${ocr.overallConfidence != null ? (ocr.overallConfidence * 100).toFixed(0) + '%' : '—'}` : null,
-    },
-    {
-      key: 'forensics',
-      label: 'Image Forensics',
-      status: forensics?.status ?? null,
-      score: forensics?.riskScore ?? null,
-      detail: forensics ? `Risk score: ${forensics.riskScore != null ? (forensics.riskScore * 100).toFixed(0) + '/100' : '—'}` : null,
-    },
-    {
-      key: 'metadata',
-      label: 'Metadata',
-      status: meta?.status ?? null,
-      score: meta?.evidenceScore ?? null,
-      detail: meta ? `Evidence score: ${meta.evidenceScore != null ? (meta.evidenceScore * 100).toFixed(0) + '/100' : '—'}` : null,
-    },
-    {
-      key: 'identity',
-      label: 'Identity Consistency',
-      status: identity?.status ?? null,
-      score: null,
-      detail: identity ? (identity.consistent === true ? 'Consistent' : identity.consistent === false ? `Inconsistent (H:${identity.failedHigh} M:${identity.failedMedium})` : '—') : null,
-    },
-    {
-      key: 'face',
-      label: 'Face Verification',
-      status: face?.status ?? null,
-      score: face?.similarity ?? null,
-      detail: face ? (face.status === 'NOT_APPLICABLE' ? 'No reference face' : `Similarity: ${face.similarity != null ? (face.similarity * 100).toFixed(0) + '%' : '—'}`) : null,
-    },
-    {
-      key: 'ai',
-      label: 'AI Screening',
-      status: aiManip?.status ?? null,
-      score: aiManip?.riskScore ?? null,
-      detail: aiManip ? `${aiManip.manipulationType ?? '—'}, score: ${aiManip.riskScore != null ? (aiManip.riskScore * 100).toFixed(0) + '/100' : '—'}` : null,
-    },
+    { key: 'ocr',       label: 'OCR',                  status: ocr?.status ?? null, score: null },
+    { key: 'forensics', label: 'Image Forensics',      status: forensics?.status ?? null, score: forensics?.riskScore ?? null },
+    { key: 'metadata',  label: 'Metadata',             status: meta?.status ?? null, score: meta?.evidenceScore ?? null },
+    { key: 'identity',  label: 'Identity Consistency', status: identity?.status ?? null, score: null },
+    { key: 'face',      label: 'Face Verification',    status: face?.status ?? null, score: face?.similarity ?? null },
+    { key: 'ai',        label: 'AI Screening',         status: aiManip?.status ?? null, score: aiManip?.riskScore ?? null },
   ];
+
+  const contribEntries = Object.entries(contributions)
+    .filter(([, v]) => v != null)
+    .sort(([, a], [, b]) => (b ?? 0) - (a ?? 0));
 
   return (
     <div className={styles.page}>
       <nav className={styles.breadcrumb} aria-label="Breadcrumb">
-        <Link to={`/documents/${id}`}>Document</Link>
+        <Link to="/history">History</Link>
+        <span className={styles.sep}>/</span>
+        <Link to={`/documents/${id}`}>{doc.filename}</Link>
         <span className={styles.sep}>/</span>
         <span>Results</span>
       </nav>
 
-      {/* ── Risk header ── */}
+      {/* ── Risk header with gauge ── */}
       <div className={styles.riskHeader} data-level={doc.riskLevel}>
         <div className={styles.riskLeft}>
           <span className="label">Screening Result</span>
           <RiskBadge level={doc.riskLevel} />
           <StatusBadge status={doc.status} />
         </div>
-        <div className={styles.riskRight}>
-          <span className="label">Risk Score</span>
-          <span className={styles.scoreValue} style={{
-            color: doc.riskLevel === 'HIGH' ? 'var(--risk-high)'
-                 : doc.riskLevel === 'MEDIUM' ? 'var(--risk-medium)'
-                 : doc.riskLevel === 'LOW' ? 'var(--risk-low)'
-                 : 'var(--text-primary)',
-          }}>
-            {risk ? scorePercent(risk.score) : '—'}
-          </span>
-          {risk && <span className={styles.scoreNote}>v{risk.scoringVersion}</span>}
-          {!risk && <span className={styles.scoreNote}>{analysisComplete ? 'No assessment yet' : 'Available after analysis'}</span>}
+        <div className={styles.gaugeContainer}>
+          <RiskGauge score={risk?.score ?? null} level={doc.riskLevel} />
+          <div className={styles.riskRight}>
+            <span className="label">Risk Score</span>
+            <span className={styles.scoreValue} style={{ color: moduleRiskColor(risk?.score ?? null) }}>
+              {risk ? scorePercent(risk.score) : '—'}
+            </span>
+            {risk && <span className={styles.scoreNote}>v{risk.scoringVersion}</span>}
+            {!risk && <span className={styles.scoreNote}>{analysisComplete ? 'No assessment yet' : 'After analysis'}</span>}
+          </div>
         </div>
       </div>
 
       {/* ── Document info + Evidence summary ── */}
       <div className={styles.grid2}>
         <div className="card">
-          <h3 style={{ marginBottom: 16 }}>Document</h3>
+          <h3 className={styles.sectionTitle}>
+            <FileText size={16} className={styles.sectionIcon} />
+            Document
+          </h3>
           <div className={styles.docName}>{doc.filename}</div>
           <div className={styles.docMeta}>{doc.documentType} · {doc.mimeType}</div>
           {doc.uploadedAt && <div className={styles.docMeta}>Uploaded {formatDate(doc.uploadedAt)}</div>}
@@ -322,57 +359,89 @@ export function Results() {
         </div>
 
         <div className="card">
-          <h3 style={{ marginBottom: 16 }}>Evidence Summary</h3>
+          <h3 className={styles.sectionTitle}>
+            <Shield size={16} className={styles.sectionIcon} />
+            Evidence Summary
+          </h3>
           <div className={styles.evidenceTable}>
-            {MODULE_ROWS.map(m => (
-              <div key={m.key} className={styles.evidenceRow}>
-                <span className={styles.moduleName}>{m.label}</span>
-                <div className={styles.moduleRight}>
-                  {m.status ? (
-                    <>
-                      {m.score != null && (
-                        <span className={styles.moduleScore} style={{ color: moduleRiskColor(m.score) }}>
-                          {moduleRiskLabel(m.score)}
+            {MODULE_ROWS.map(m => {
+              const Icon = MODULE_ICONS[m.key] ?? FileSearch;
+              return (
+                <div key={m.key} className={styles.evidenceRow}>
+                  <span className={styles.moduleName}>
+                    <Icon size={14} className={styles.moduleIcon} />
+                    {m.label}
+                  </span>
+                  <div className={styles.moduleRight}>
+                    {m.status ? (
+                      <>
+                        {m.score != null && (
+                          <span className={styles.moduleScore} style={{ color: moduleRiskColor(m.score) }}>
+                            {moduleRiskLabel(m.score)}
+                          </span>
+                        )}
+                        <span className={styles.moduleStatus} data-status={m.status}>
+                          {m.status === 'NOT_APPLICABLE' ? 'N/A'
+                            : m.status === 'SUCCESS' ? <Check size={12} />
+                            : m.status === 'FAILED' ? <X size={12} />
+                            : m.status === 'POSSIBLE_MATCH' ? '≈ Match'
+                            : m.status === 'POSSIBLE_MISMATCH' ? '≠ Mismatch'
+                            : m.status}
                         </span>
-                      )}
-                      <span className={styles.moduleStatus} data-status={m.status}>
-                        {m.status === 'NOT_APPLICABLE' ? 'N/A'
-                         : m.status === 'SUCCESS' ? '✓'
-                         : m.status === 'FAILED' ? '✗'
-                         : m.status === 'POSSIBLE_MATCH' ? '≈ Match'
-                         : m.status === 'POSSIBLE_MISMATCH' ? '≠ Mismatch'
-                         : m.status}
+                      </>
+                    ) : (
+                      <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                        {analysisComplete ? '—' : 'Pending'}
                       </span>
-                    </>
-                  ) : (
-                    <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                      {analysisComplete ? '—' : 'Pending'}
-                    </span>
-                  )}
+                    )}
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
-          {!analysisComplete && (
-            <p className={styles.evidenceNote}>
-              Start analysis to populate module results.
-            </p>
-          )}
+          {!analysisComplete && <p className={styles.evidenceNote}>Start analysis to populate module results.</p>}
         </div>
       </div>
 
+      {/* ── Module contribution bars ── */}
+      {contribEntries.length > 0 && (
+        <div className="card">
+          <h3 className={styles.sectionTitle}>
+            <Shield size={16} className={styles.sectionIcon} />
+            Module Contributions
+          </h3>
+          <div className={styles.contributionBars}>
+            {contribEntries.map(([key, val]) => {
+              const pct = Math.round((val ?? 0) * 100);
+              return (
+                <div key={key} className={styles.contribRow}>
+                  <span className={styles.contribLabel}>{key.replace(/_/g, ' ')}</span>
+                  <div className={styles.contribTrack}>
+                    <div
+                      className={styles.contribFill}
+                      style={{ width: `${pct}%`, background: moduleRiskColor(val) }}
+                    />
+                  </div>
+                  <span className={styles.contribValue}>{pct}%</span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {/* ── Suspicious region overlay ── */}
       <div className="card">
-        <h3 style={{ marginBottom: 12 }}>Suspicious Regions</h3>
+        <h3 className={styles.sectionTitle} style={{ marginBottom: 12 }}>
+          <Fingerprint size={16} className={styles.sectionIcon} />
+          Suspicious Regions
+        </h3>
         {!analysisComplete ? (
-          <p style={{ color: 'var(--text-secondary)', fontSize: 13 }}>
-            Region overlay will appear after analysis completes.
-          </p>
+          <p style={{ color: 'var(--text-secondary)', fontSize: 13 }}>Region overlay will appear after analysis completes.</p>
         ) : suspiciousRegions.length > 0 ? (
           <>
             <p style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 16, lineHeight: 1.6 }}>
-              {suspiciousRegions.length} suspicious region(s) detected.
-              Coordinates are relative to document dimensions.
+              {suspiciousRegions.length} suspicious region(s) detected. Hover or select a region to highlight its location.
               Higher confidence indicates stronger indication of potential manipulation.
             </p>
             <RegionOverlay regions={suspiciousRegions} />
@@ -386,21 +455,17 @@ export function Results() {
 
       {/* ── Risk explanation ── */}
       <div className="card">
-        <h3 style={{ marginBottom: 12 }}>Risk Explanation</h3>
+        <h3 className={styles.sectionTitle} style={{ marginBottom: 12 }}>Risk Explanation</h3>
         {explanations.length > 0 ? (
           <ul className={styles.explanationList}>
-            {explanations.map((e, i) => (
-              <li key={i} className={styles.explanationItem}>{e}</li>
-            ))}
+            {explanations.map((e, i) => <li key={i} className={styles.explanationItem}>{e}</li>)}
           </ul>
         ) : (
           <p style={{ color: 'var(--text-secondary)', fontSize: 13, lineHeight: 1.8 }}>
-            {analysisComplete
-              ? 'No explanation available for this analysis.'
-              : 'Risk explanation will appear after analysis completes.'}
+            {analysisComplete ? 'No explanation available.' : 'Risk explanation will appear after analysis completes.'}
           </p>
         )}
-        <p style={{ color: 'var(--text-muted)', fontSize: 12, marginTop: 14, fontStyle: 'italic', lineHeight: 1.7 }}>
+        <p className={styles.disclaimer}>
           VeriLens provides risk assessments — not legal determinations.
           Results indicate "potential manipulation" and "elevated risk",
           not definitive proof of authenticity or forgery.
@@ -409,47 +474,32 @@ export function Results() {
 
       {/* ── Detailed analysis accordions ── */}
       <div className="card" style={{ padding: 0 }}>
-        <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--border)' }}>
+        <div className={styles.detailHeader}>
           <h3>Detailed Analysis</h3>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={toggleAll}>
+            {anyOpen ? 'Collapse All' : 'Expand All'}
+          </button>
         </div>
 
-        {/* OCR */}
-        <ModuleAccordion
-          label="OCR"
-          desc="Text extraction and field recognition"
-          open={openMods['ocr']}
-          onToggle={() => toggle('ocr')}
-          status={ocr?.status}
-        >
+        <ModuleAccordion label="OCR" desc="Text extraction and field recognition" open={Boolean(openMods['ocr'])} onToggle={() => toggle('ocr')} status={ocr?.status} moduleKey="ocr">
           {ocr?.status === 'SUCCESS' && (
             <div>
               <p className={styles.detailMeta}>Pages: {ocr.pageCount} · Confidence: {ocr.overallConfidence != null ? (ocr.overallConfidence * 100).toFixed(1) + '%' : '—'} · {ocr.processingTimeMs}ms</p>
               {ocr.extractedText ? (
                 <pre className={styles.codeBlock}>{ocr.extractedText.slice(0, 1500)}{ocr.extractedText.length > 1500 ? '\n…(truncated)' : ''}</pre>
-              ) : (
-                <p className={styles.detailNote}>No text was extracted from this document.</p>
-              )}
+              ) : <p className={styles.detailNote}>No text was extracted from this document.</p>}
             </div>
           )}
           {ocr?.status === 'FAILED' && <p className={styles.detailError}>{ocr.errorMessage ?? 'OCR failed.'}</p>}
           {!ocr && <p className={styles.detailNote}>OCR has not been run for this document.</p>}
         </ModuleAccordion>
 
-        {/* Forensics */}
-        <ModuleAccordion
-          label="Image Forensics"
-          desc="ELA, noise inconsistency, and edge density analysis"
-          open={openMods['forensics']}
-          onToggle={() => toggle('forensics')}
-          status={forensics?.status}
-          score={forensics?.riskScore ?? null}
-        >
+        <ModuleAccordion label="Image Forensics" desc="ELA, noise inconsistency, and edge density analysis" open={Boolean(openMods['forensics'])} onToggle={() => toggle('forensics')} status={forensics?.status} score={forensics?.riskScore ?? null} moduleKey="forensics">
           {forensics?.status === 'SUCCESS' && (
             <div>
               <p className={styles.detailMeta}>
                 Risk score: <strong style={{ color: moduleRiskColor(forensics.riskScore) }}>{scorePercent(forensics.riskScore)}</strong>
-                {' '} · ELA mean error: {forensics.elaMeanError?.toFixed(3) ?? '—'}
-                {' '} · {forensics.processingTimeMs}ms
+                {' '} · ELA mean error: {forensics.elaMeanError?.toFixed(3) ?? '—'} · {forensics.processingTimeMs}ms
               </p>
               <FindingsList json={forensics.findingsJson} />
             </div>
@@ -458,21 +508,12 @@ export function Results() {
           {!forensics && <p className={styles.detailNote}>Image forensics has not been run for this document.</p>}
         </ModuleAccordion>
 
-        {/* Metadata */}
-        <ModuleAccordion
-          label="Metadata Analysis"
-          desc="File metadata inspection and anomaly detection"
-          open={openMods['metadata']}
-          onToggle={() => toggle('metadata')}
-          status={meta?.status}
-          score={meta?.evidenceScore ?? null}
-        >
+        <ModuleAccordion label="Metadata Analysis" desc="File metadata inspection and anomaly detection" open={Boolean(openMods['metadata'])} onToggle={() => toggle('metadata')} status={meta?.status} score={meta?.evidenceScore ?? null} moduleKey="metadata">
           {meta?.status === 'SUCCESS' && (
             <div>
               <p className={styles.detailMeta}>
                 Evidence score: <strong style={{ color: moduleRiskColor(meta.evidenceScore) }}>{scorePercent(meta.evidenceScore)}</strong>
-                {' '} · Metadata available: {meta.available ? 'Yes' : 'No'}
-                {' '} · {meta.processingTimeMs}ms
+                {' '} · Metadata available: {meta.available ? 'Yes' : 'No'} · {meta.processingTimeMs}ms
               </p>
               <AnomalyList json={meta.anomaliesJson} />
               <PropertiesBlock json={meta.propertiesJson} />
@@ -482,22 +523,12 @@ export function Results() {
           {!meta && <p className={styles.detailNote}>Metadata analysis has not been run for this document.</p>}
         </ModuleAccordion>
 
-        {/* Identity */}
-        <ModuleAccordion
-          label="Identity Consistency"
-          desc="Internal field validation and date consistency"
-          open={openMods['identity']}
-          onToggle={() => toggle('identity')}
-          status={identity?.status}
-        >
+        <ModuleAccordion label="Identity Consistency" desc="Internal field validation and date consistency" open={Boolean(openMods['identity'])} onToggle={() => toggle('identity')} status={identity?.status} moduleKey="identity">
           {identity?.status === 'SUCCESS' && (
             <div>
               <p className={styles.detailMeta}>
-                Consistent: <strong style={{ color: identity.consistent ? 'var(--risk-low)' : 'var(--risk-high)' }}>
-                  {identity.consistent === true ? 'Yes' : identity.consistent === false ? 'No' : '—'}
-                </strong>
-                {' '} · Failed: HIGH {identity.failedHigh ?? 0} / MED {identity.failedMedium ?? 0} / LOW {identity.failedLow ?? 0}
-                {' '} · {identity.processingTimeMs}ms
+                Consistent: <strong style={{ color: identity.consistent ? 'var(--risk-low)' : 'var(--risk-high)' }}>{identity.consistent === true ? 'Yes' : identity.consistent === false ? 'No' : '—'}</strong>
+                {' '} · Failed: HIGH {identity.failedHigh ?? 0} / MED {identity.failedMedium ?? 0} / LOW {identity.failedLow ?? 0} · {identity.processingTimeMs}ms
               </p>
               <CheckList json={identity.checksJson} />
             </div>
@@ -507,14 +538,7 @@ export function Results() {
           {!identity && <p className={styles.detailNote}>Identity consistency has not been run for this document.</p>}
         </ModuleAccordion>
 
-        {/* Face */}
-        <ModuleAccordion
-          label="Face Verification"
-          desc="Document face compared to reference image"
-          open={openMods['face']}
-          onToggle={() => toggle('face')}
-          status={face?.status}
-        >
+        <ModuleAccordion label="Face Verification" desc="Document face compared to reference image" open={Boolean(openMods['face'])} onToggle={() => toggle('face')} status={face?.status} moduleKey="face">
           {face && (
             <div>
               {face.status === 'NOT_APPLICABLE' ? (
@@ -536,22 +560,12 @@ export function Results() {
           {!face && <p className={styles.detailNote}>Face verification has not been run for this document.</p>}
         </ModuleAccordion>
 
-        {/* AI Manipulation */}
-        <ModuleAccordion
-          label="AI Screening"
-          desc="Frequency-domain and statistical AI manipulation detection"
-          open={openMods['ai']}
-          onToggle={() => toggle('ai')}
-          status={aiManip?.status}
-          score={aiManip?.riskScore ?? null}
-        >
+        <ModuleAccordion label="AI Screening" desc="Frequency-domain and statistical AI manipulation detection" open={Boolean(openMods['ai'])} onToggle={() => toggle('ai')} status={aiManip?.status} score={aiManip?.riskScore ?? null} moduleKey="ai">
           {aiManip?.status === 'SUCCESS' && (
             <div>
               <p className={styles.detailMeta}>
                 Risk: <strong style={{ color: moduleRiskColor(aiManip.riskScore) }}>{scorePercent(aiManip.riskScore)}</strong>
-                {' '} · Type: {aiManip.manipulationType ?? '—'}
-                {' '} · Confidence: {aiManip.confidence != null ? (aiManip.confidence * 100).toFixed(0) + '%' : '—'}
-                {' '} · {aiManip.processingTimeMs}ms
+                {' '} · Type: {aiManip.manipulationType ?? '—'} · Confidence: {aiManip.confidence != null ? (aiManip.confidence * 100).toFixed(0) + '%' : '—'} · {aiManip.processingTimeMs}ms
               </p>
               <FindingsList json={aiManip.findingsJson} />
               <ModelInfoBlock json={aiManip.modelInfoJson} />
@@ -562,11 +576,11 @@ export function Results() {
         </ModuleAccordion>
       </div>
 
-      {/* ── Report info ── */}
+      {/* ── Report card ── */}
       {reportAvailable && (
         <div className={styles.reportCard}>
           <div className={styles.reportInfo}>
-            <span className={styles.reportIcon}>📄</span>
+            <div className={styles.reportIconWrap}><FileText size={18} /></div>
             <div>
               <div className={styles.reportTitle}>Screening Report Available</div>
               <div className={styles.reportMeta}>
@@ -579,27 +593,21 @@ export function Results() {
         </div>
       )}
 
+      {downloadError && <ErrorMessage message={downloadError} />}
+
       {/* ── Actions ── */}
       <div className={styles.actions}>
         {reportAvailable ? (
-          <button
-            className="btn btn-primary"
-            onClick={handleDownloadReport}
-            disabled={downloading}
-          >
-            {downloading ? '⏳ Downloading…' : '↓ Download Report'}
+          <button className="btn btn-primary" onClick={handleDownloadReport} disabled={downloading}>
+            {downloading ? <><Loader2 size={16} /> Downloading…</> : <><Download size={16} /> Download Report</>}
           </button>
         ) : (
-          <button
-            className="btn btn-ghost"
-            disabled
-            title={analysisComplete ? 'Report is being generated…' : 'Report is generated after analysis completes'}
-          >
-            ↓ Download Report
+          <button className="btn btn-ghost" disabled title={analysisComplete ? 'Report is being generated…' : 'Report is generated after analysis completes'}>
+            <Download size={16} /> Download Report
           </button>
         )}
         <Link to={`/documents/${id}/analysis`} className="btn btn-ghost">
-          ← Back to Analysis
+          <ArrowLeft size={16} /> Back to Analysis
         </Link>
       </div>
     </div>
@@ -611,36 +619,26 @@ export function Results() {
 // ---------------------------------------------------------------------------
 
 interface AccordionProps {
-  label: string;
-  desc: string;
-  open: boolean;
-  onToggle: () => void;
-  status?: string | null;
-  score?: number | null;
-  children: React.ReactNode;
+  label: string; desc: string; open: boolean;
+  onToggle: () => void; status?: string | null;
+  score?: number | null; moduleKey: string; children: React.ReactNode;
 }
 
-function ModuleAccordion({ label, desc, open, onToggle, status, score, children }: AccordionProps) {
+function ModuleAccordion({ label, desc, open, onToggle, status, score, moduleKey, children }: AccordionProps) {
+  const Icon = MODULE_ICONS[moduleKey] ?? FileSearch;
   return (
     <div className={styles.accordion}>
-      <button
-        className={styles.accordionBtn}
-        onClick={onToggle}
-        aria-expanded={open}
-      >
+      <button className={styles.accordionBtn} onClick={onToggle} aria-expanded={open}>
+        <Icon size={16} className={styles.accordionIcon} />
         <span className={styles.accordionLabel}>{label}</span>
         <span className={styles.accordionDesc}>{desc}</span>
-        {score != null && (
-          <span className={styles.accordionScore} style={{ color: moduleRiskColor(score) }}>
-            {moduleRiskLabel(score)}
-          </span>
-        )}
+        {score != null && <span className={styles.accordionScore} style={{ color: moduleRiskColor(score) }}>{moduleRiskLabel(score)}</span>}
         {status && (
           <span className={styles.accordionStatus} data-status={status}>
-            {status === 'SUCCESS' ? '✓' : status === 'FAILED' ? '✗' : status === 'NOT_APPLICABLE' ? 'N/A' : status}
+            {status === 'SUCCESS' ? <Check size={12} /> : status === 'FAILED' ? <X size={12} /> : status === 'NOT_APPLICABLE' ? 'N/A' : status}
           </span>
         )}
-        <span className={styles.chevron}>{open ? '▲' : '▼'}</span>
+        <ChevronDown size={14} className={`${styles.chevron} ${open ? styles.chevronOpen : ''}`} />
       </button>
       {open && <div className={styles.accordionBody}>{children}</div>}
     </div>
@@ -697,7 +695,7 @@ function CheckList({ json }: { json: string | null | undefined }) {
         return (
           <div key={i} className={styles.findingItem} data-suspicious={String(!passed)}>
             <span className={styles.findingType}>{String(c['rule'] ?? 'Check').replace(/_/g, ' ')}</span>
-            <span className={styles.findingSeverity} data-severity={passed ? 'LOW' : severity}>{passed ? '✓ PASS' : '✗ FAIL'}</span>
+            <span className={styles.findingSeverity} data-severity={passed ? 'LOW' : severity}>{passed ? 'PASS' : 'FAIL'}</span>
             <span className={styles.findingDesc}>{String(c['message'] ?? '')}</span>
           </div>
         );

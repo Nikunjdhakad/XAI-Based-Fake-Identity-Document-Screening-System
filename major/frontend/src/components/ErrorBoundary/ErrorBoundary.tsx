@@ -1,5 +1,6 @@
 import { Component } from 'react';
 import type { ErrorInfo, ReactNode } from 'react';
+import { AlertTriangle, RefreshCw, Home } from 'lucide-react';
 
 interface Props {
   children: ReactNode;
@@ -47,40 +48,28 @@ export class ErrorBoundary extends Component<Props, State> {
           padding: '40px',
           color: 'var(--text-primary)',
         }}>
-          <div style={{ fontSize: '48px' }}>⚠️</div>
+          <div style={{
+            width: 56, height: 56, borderRadius: 'var(--radius-lg)',
+            background: 'var(--risk-high-bg)', border: '1px solid var(--risk-high-border)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            color: 'var(--risk-high)',
+          }}>
+            <AlertTriangle size={28} />
+          </div>
           <h2 style={{ margin: 0 }}>Something went wrong</h2>
           <p style={{ color: 'var(--text-secondary)', maxWidth: '400px' }}>
             An unexpected error occurred while rendering this page.
             Please try refreshing or navigating back.
           </p>
           <div style={{ display: 'flex', gap: '12px', marginTop: '8px' }}>
-            <button
-              onClick={this.handleReset}
-              style={{
-                padding: '10px 24px',
-                background: 'var(--accent)',
-                color: '#fff',
-                border: 'none',
-                borderRadius: 'var(--radius)',
-                cursor: 'pointer',
-                fontWeight: 500,
-              }}
-            >
-              Try Again
+            <button onClick={this.handleReset} className="btn btn-primary">
+              <RefreshCw size={15} /> Try Again
             </button>
             <button
               onClick={() => { window.location.href = '/dashboard'; }}
-              style={{
-                padding: '10px 24px',
-                background: 'var(--bg-surface-2)',
-                color: 'var(--text-primary)',
-                border: '1px solid var(--border)',
-                borderRadius: 'var(--radius)',
-                cursor: 'pointer',
-                fontWeight: 500,
-              }}
+              className="btn btn-ghost"
             >
-              Go to Dashboard
+              <Home size={15} /> Go to Dashboard
             </button>
           </div>
           {this.state.error && (
@@ -90,9 +79,11 @@ export class ErrorBoundary extends Component<Props, State> {
                 textAlign: 'left',
                 padding: '12px',
                 background: 'var(--bg-surface)',
+                border: '1px solid var(--border)',
                 borderRadius: 'var(--radius-sm)',
                 overflow: 'auto',
                 maxHeight: '200px',
+                fontFamily: 'var(--font-mono)',
               }}>
                 {this.state.error.message}
               </pre>
@@ -104,4 +95,3 @@ export class ErrorBoundary extends Component<Props, State> {
     return this.props.children;
   }
 }
-

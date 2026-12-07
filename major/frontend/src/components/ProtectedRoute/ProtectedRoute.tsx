@@ -1,4 +1,5 @@
 import { Navigate, Outlet } from 'react-router-dom';
+import LoadingSpinner from '../LoadingSpinner/LoadingSpinner';
 import { useAuth } from '../../context/AuthContext';
 
 export function ProtectedRoute() {
@@ -11,11 +12,9 @@ export function ProtectedRoute() {
         alignItems: 'center',
         justifyContent: 'center',
         height: '100vh',
-        color: 'var(--text-secondary)',
-        fontSize: '14px',
         background: 'var(--bg-primary)',
       }}>
-        Loading…
+        <LoadingSpinner message="Verifying analyst session…" />
       </div>
     );
   }
