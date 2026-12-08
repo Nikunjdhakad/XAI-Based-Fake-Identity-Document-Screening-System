@@ -1,19 +1,36 @@
-import { useState } from 'react';
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { Clock, LayoutDashboard, LogOut, Menu, ShieldCheck, Upload, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { Activity, Clock, LayoutDashboard, LogOut, Menu, ShieldCheck, Upload, X } from 'lucide-react';
+import { api } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
+import type { HealthStatus } from '../../types';
 import styles from './AppLayout.module.css';
 
 const NAV = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/upload', label: 'New Screening', icon: Upload },
   { to: '/history', label: 'History', icon: Clock },
+  { to: '/system', label: 'System & Profile', icon: Activity },
 ] as const;
 
 export function AppLayout() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [health, setHealth] = useState<HealthStatus | null>(null);
+  const [healthError, setHealthError] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    const check = () => {
+      api.get<HealthStatus>('/health')
+        .then(h => { if (active) { setHealth(h); setHealthError(false); } })
+        .catch(() => { if (active) { setHealthError(true); } });
+    };
+    check();
+    const timer = setInterval(check, 60000);
+    return () => { active = false; clearInterval(timer); };
+  }, []);
 
   function handleLogout() {
     logout();
@@ -21,6 +38,15 @@ export function AppLayout() {
   }
 
   const initials = user?.username?.slice(0, 2).toUpperCase() ?? '??';
+  const allUp = !healthError && health?.status === 'UP' && health?.database === 'UP' && health?.aiService === 'UP';
+  const degraded = !healthError && health != null && !allUp;
+  const statusLabel = healthError
+    ? 'Backend Unreachable'
+    : !health
+    ? 'Checking Services…'
+    : allUp
+    ? 'All Systems Operational'
+    : `Degraded (${health.aiService !== 'UP' ? 'AI' : 'DB'})`;
 
   return (
     <div className={styles.shell}>
@@ -75,17 +101,24 @@ export function AppLayout() {
           ))}
         </nav>
 
-        <div className={styles.statusSection}>
+        <Link
+          to="/system"
+          onClick={() => setDrawerOpen(false)}
+          className={`${styles.statusSection} ${healthError ? styles.statusSectionDown : degraded ? styles.statusSectionWarn : ''}`}
+          title="View system diagnostics"
+        >
           <span className={styles.statusDot} />
-          <span>Forensics Pipeline Ready</span>
-        </div>
+          <span>{statusLabel}</span>
+        </Link>
 
         <div className={styles.userSection}>
-          <div className={styles.avatar}>{initials}</div>
-          <div className={styles.userInfo}>
-            <div className={styles.userName}>{user?.username}</div>
-            <div className={styles.userRole}>{user?.role}</div>
-          </div>
+          <Link to="/system" onClick={() => setDrawerOpen(false)} className={styles.userLink}>
+            <div className={styles.avatar}>{initials}</div>
+            <div className={styles.userInfo}>
+              <div className={styles.userName}>{user?.username}</div>
+              <div className={styles.userRole}>{user?.role}</div>
+            </div>
+          </Link>
           <button
             className={styles.logoutBtn}
             onClick={handleLogout}

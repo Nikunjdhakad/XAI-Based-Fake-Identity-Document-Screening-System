@@ -5,6 +5,15 @@ import { api } from '../../api/client';
 import type { AnalysisTaskResponse, DocumentResponse } from '../../types';
 import styles from './AnalysisProgress.module.css';
 
+const SELECTABLE_MODULES = [
+  { key: 'OCR', label: 'OCR Text Extraction' },
+  { key: 'FORENSICS', label: 'Image Forensics' },
+  { key: 'METADATA', label: 'Metadata Analysis' },
+  { key: 'IDENTITY', label: 'Identity Consistency' },
+  { key: 'FACE', label: 'Face Verification' },
+  { key: 'AI_MANIPULATION', label: 'AI Screening' },
+] as const;
+
 const STAGES = [
   { key: 'upload',        label: 'Upload',               desc: 'Document received and stored securely' },
   { key: 'preprocessing', label: 'Preprocessing',        desc: 'Image normalisation and format conversion' },
@@ -43,6 +52,9 @@ export function AnalysisProgress() {
   const { id } = useParams<{ id: string }>();
   const [doc, setDoc] = useState<DocumentResponse | null>(null);
   const [task, setTask] = useState<AnalysisTaskResponse | null>(null);
+  const [selectedModules, setSelectedModules] = useState<string[]>(
+    SELECTABLE_MODULES.map(m => m.key)
+  );
   const [error, setError] = useState('');
   const [starting, setStarting] = useState(false);
   const [elapsed, setElapsed] = useState(0);
@@ -96,12 +108,21 @@ export function AnalysisProgress() {
     };
   }, [id, task?.status]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  async function startAnalysis() {
+  function toggleModule(key: string) {
+    setSelectedModules(prev =>
+      prev.includes(key) ? prev.filter(m => m !== key) : [...prev, key]
+    );
+  }
+
+  async function startAnalysis(modulesOverride?: string[]) {
     if (!id) return;
+    const mods = modulesOverride ?? selectedModules;
+    if (mods.length === 0) return;
     setStarting(true);
     setError('');
     try {
-      const t = await api.post<AnalysisTaskResponse>(`/documents/${id}/analysis`, {});
+      const payload = mods.length === SELECTABLE_MODULES.length ? {} : { modules: mods };
+      const t = await api.post<AnalysisTaskResponse>(`/documents/${id}/analysis`, payload);
       setTask(t);
       setElapsed(0);
     } catch (e) {
@@ -127,10 +148,16 @@ export function AnalysisProgress() {
     : task?.status === 'PARTIALLY_COMPLETED' ? 'var(--risk-medium)'
     : 'var(--accent)';
 
+  const requestedList = task?.requestedModules
+    ? task.requestedModules.split(',').map(s => s.trim()).filter(Boolean)
+    : [];
+
   return (
     <div className={styles.page}>
       <nav className={styles.breadcrumb} aria-label="Breadcrumb">
-        <Link to={`/documents/${id}`}>Document</Link>
+        <Link to="/history">History</Link>
+        <span className={styles.sep}>/</span>
+        <Link to={`/documents/${id}`}>{doc?.filename ?? 'Document'}</Link>
         <span className={styles.sep}>/</span>
         <span>Analysis</span>
       </nav>
@@ -147,16 +174,49 @@ export function AnalysisProgress() {
         </div>
       )}
 
-      {/* No task yet — start button */}
+      {/* No task yet — module configuration + start button */}
       {!task && !error && (
-        <div className="card" style={{ maxWidth: 520 }}>
-          <h3 style={{ marginBottom: 10 }}>Ready to analyse</h3>
-          <p style={{ color: 'var(--text-secondary)', fontSize: 13, lineHeight: 1.7, marginBottom: 20 }}>
-            Start the screening to run all analysis modules: OCR, image forensics,
-            metadata inspection, identity consistency, face verification, and AI
-            manipulation detection.
+        <div className="card">
+          <h3 style={{ marginBottom: 8 }}>Ready to analyse</h3>
+          <p style={{ color: 'var(--text-secondary)', fontSize: 13, lineHeight: 1.6, marginBottom: 16 }}>
+            Select which forensic modules to run on this document, then start the screening pipeline.
           </p>
-          <button className="btn btn-primary" onClick={startAnalysis} disabled={starting}>
+
+          <div className={styles.moduleSelectHead}>
+            <span className="label">Screening Modules ({selectedModules.length}/{SELECTABLE_MODULES.length})</span>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => setSelectedModules(SELECTABLE_MODULES.map(m => m.key))}
+              disabled={selectedModules.length === SELECTABLE_MODULES.length}
+            >
+              Select All
+            </button>
+          </div>
+
+          <div className={styles.moduleGrid}>
+            {SELECTABLE_MODULES.map(m => {
+              const active = selectedModules.includes(m.key);
+              return (
+                <button
+                  key={m.key}
+                  type="button"
+                  className={`${styles.moduleToggle} ${active ? styles.moduleToggleActive : ''}`}
+                  onClick={() => toggleModule(m.key)}
+                  aria-pressed={active}
+                >
+                  <span className={styles.moduleCheck}>{active && <Check size={11} />}</span>
+                  <span>{m.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <button
+            className="btn btn-primary"
+            onClick={() => void startAnalysis()}
+            disabled={starting || selectedModules.length === 0}
+          >
             {starting ? (
               <><span className="spinner" /> Starting…</>
             ) : (
@@ -180,17 +240,30 @@ export function AnalysisProgress() {
                   : 'Failed'}
               </span>
               {!isDone && <span className={styles.elapsed}>Elapsed: {elapsed}s</span>}
-              {isResultsReady && (
-                <Link to={`/documents/${id}/results`} className="btn btn-primary btn-sm" style={{ marginLeft: 'auto' }}>
-                  View Results <ArrowRight size={14} />
-                </Link>
-              )}
-              {task.status === 'FAILED' && (
-                <button className="btn btn-ghost btn-sm" style={{ marginLeft: 'auto' }} onClick={startAnalysis} disabled={starting}>
-                  <RotateCcw size={14} /> Retry
-                </button>
-              )}
+              <div style={{ marginLeft: 'auto', display: 'flex', gap: 8 }}>
+                {isDone && (
+                  <button
+                    className="btn btn-ghost btn-sm"
+                    onClick={() => void startAnalysis(SELECTABLE_MODULES.map(m => m.key))}
+                    disabled={starting}
+                  >
+                    <RotateCcw size={14} /> {task.status === 'FAILED' ? 'Retry' : 'Re-run'}
+                  </button>
+                )}
+                {isResultsReady && (
+                  <Link to={`/documents/${id}/results`} className="btn btn-primary btn-sm">
+                    View Results <ArrowRight size={14} />
+                  </Link>
+                )}
+              </div>
             </div>
+            {requestedList.length > 0 && (
+              <div className={styles.requestedChips}>
+                {requestedList.map(m => (
+                  <span key={m} className={styles.requestedChip}>{m}</span>
+                ))}
+              </div>
+            )}
             <div className={styles.progressTrack}>
               <div
                 className={styles.progressFill}

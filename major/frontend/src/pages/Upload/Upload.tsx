@@ -8,7 +8,7 @@ import {
   useState,
 } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AlertCircle, FileText, ScanFace, ShieldCheck, Upload as UploadIcon, X } from 'lucide-react';
+import { AlertCircle, FileText, Play, ScanFace, ShieldCheck, Upload as UploadIcon, X } from 'lucide-react';
 import { api, ApiException } from '../../api/client';
 import type { DocumentResponse } from '../../types';
 import styles from './Upload.module.css';
@@ -98,8 +98,7 @@ export function Upload() {
     if (f) pickFile(f);
   }
 
-  async function handleSubmit(e: FormEvent) {
-    e.preventDefault();
+  async function submitUpload(startImmediately: boolean) {
     if (!file) return;
     setLoading(true);
     setError('');
@@ -110,12 +109,28 @@ export function Upload() {
       if (description.trim()) form.append('description', description.trim());
       if (faceFile) form.append('referenceFace', faceFile);
       const doc = await api.postForm<DocumentResponse>('/documents', form);
+      if (startImmediately) {
+        try {
+          await api.post(`/documents/${doc.id}/analysis`, {});
+          navigate(`/documents/${doc.id}/analysis`);
+          return;
+        } catch {
+          // Document uploaded successfully; fall back to details page if analysis initiation failed
+          navigate(`/documents/${doc.id}`);
+          return;
+        }
+      }
       navigate(`/documents/${doc.id}`);
     } catch (err) {
       setError(err instanceof ApiException ? err.message : 'Upload failed. Please try again.');
     } finally {
       setLoading(false);
     }
+  }
+
+  function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    void submitUpload(true);
   }
 
   return (
@@ -282,11 +297,19 @@ export function Upload() {
         )}
 
         <div className={styles.actions}>
+          <button
+            type="button"
+            className="btn btn-ghost"
+            disabled={!file || loading}
+            onClick={() => void submitUpload(false)}
+          >
+            <UploadIcon size={16} /> Save Without Analysing
+          </button>
           <button type="submit" className="btn btn-primary" disabled={!file || loading}>
             {loading ? (
               <><span className="spinner" /> Uploading…</>
             ) : (
-              <><UploadIcon size={16} /> Upload &amp; Continue</>
+              <><Play size={16} /> Upload &amp; Start Screening</>
             )}
           </button>
         </div>

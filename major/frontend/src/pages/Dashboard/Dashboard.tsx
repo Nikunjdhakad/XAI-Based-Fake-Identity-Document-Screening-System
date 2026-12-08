@@ -4,7 +4,7 @@ import { Activity, AlertTriangle, ArrowRight, CheckCircle2, FileText, Plus } fro
 import { api } from '../../api/client';
 import { RiskBadge } from '../../components/RiskBadge/RiskBadge';
 import { StatusBadge } from '../../components/StatusBadge/StatusBadge';
-import type { DocumentResponse, Page } from '../../types';
+import type { DocumentResponse, HealthStatus, Page } from '../../types';
 import styles from './Dashboard.module.css';
 
 function formatDate(iso: string) {
@@ -22,14 +22,23 @@ function formatBytes(bytes: number) {
 export function Dashboard() {
   const [docs, setDocs] = useState<DocumentResponse[]>([]);
   const [total, setTotal] = useState(0);
+  const [health, setHealth] = useState<HealthStatus | null>(null);
+  const [healthErr, setHealthErr] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const navigate = useNavigate();
 
   useEffect(() => {
-    api
-      .get<Page<DocumentResponse>>('/documents?page=0&size=10&sort=createdAt')
-      .then(p => { setDocs(p.content); setTotal(p.totalElements); })
+    Promise.all([
+      api.get<Page<DocumentResponse>>('/documents?page=0&size=10&sort=createdAt'),
+      api.get<HealthStatus>('/health').catch(() => null),
+    ])
+      .then(([p, h]) => {
+        setDocs(p.content);
+        setTotal(p.totalElements);
+        if (h) setHealth(h);
+        else setHealthErr(true);
+      })
       .catch(e => setError(e.message))
       .finally(() => setLoading(false));
   }, []);
@@ -39,6 +48,8 @@ export function Dashboard() {
   const lowRisk = docs.filter(d => d.riskLevel === 'LOW').length;
   const pendingRisk = docs.length - highRisk - mediumRisk - lowRisk;
   const completed = docs.filter(d => d.status === 'COMPLETED' || d.status === 'PARTIALLY_COMPLETED').length;
+
+  const systemOk = !healthErr && health?.status === 'UP' && health?.database === 'UP' && health?.aiService === 'UP';
 
   return (
     <div className={styles.page}>
@@ -77,16 +88,27 @@ export function Dashboard() {
             {!loading && docs.length > 0 && <div className={styles.statHint}>of last {docs.length}</div>}
           </div>
         </div>
-        <div className={styles.statCard}>
-          <div className={`${styles.statIcon} ${styles.amber}`}><Activity size={20} /></div>
+        <Link to="/system" className={styles.statCard} style={{ textDecoration: 'none' }}>
+          <div className={`${styles.statIcon} ${systemOk ? styles.green : styles.amber}`}><Activity size={20} /></div>
           <div>
             <div className={styles.statLabel}>System</div>
-            <div className={styles.statStatus}>
-              <span className={styles.statusDot} />
-              Operational
+            <div
+              className={styles.statStatus}
+              style={{ color: healthErr ? 'var(--risk-high)' : systemOk ? 'var(--risk-low)' : 'var(--risk-medium)' }}
+            >
+              <span
+                className={styles.statusDot}
+                style={{ background: healthErr ? 'var(--risk-high)' : systemOk ? 'var(--risk-low)' : 'var(--risk-medium)' }}
+              />
+              {healthErr ? 'Offline' : !health ? 'Checking…' : systemOk ? 'Operational' : 'Degraded'}
             </div>
+            {health && (
+              <div className={styles.statHint}>
+                DB: {health.database} · AI: {health.aiService}
+              </div>
+            )}
           </div>
-        </div>
+        </Link>
       </div>
 
       {/* ── Risk Distribution Bar ── */}

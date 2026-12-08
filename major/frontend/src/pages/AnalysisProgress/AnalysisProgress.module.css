@@ -87,3 +87,44 @@
   border-radius: var(--radius); border-left: 3px solid var(--accent-border);
   line-height: 1.7;
 }
+
+/* ── Module selection ── */
+.moduleSelectHead {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 10px;
+}
+.moduleGrid {
+  display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px;
+  margin-bottom: 20px;
+}
+@media (max-width: 560px) { .moduleGrid { grid-template-columns: 1fr; } }
+.moduleToggle {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 12px; border-radius: var(--radius);
+  background: var(--bg-surface-2); border: 1px solid var(--border);
+  color: var(--text-secondary); font-size: 12px; font-weight: 500;
+  text-align: left; cursor: pointer; transition: all var(--transition);
+}
+.moduleToggle:hover { border-color: var(--accent-border); color: var(--text-primary); }
+.moduleToggleActive {
+  background: var(--accent-bg); border-color: var(--accent-border);
+  color: var(--text-primary);
+}
+.moduleCheck {
+  width: 16px; height: 16px; border-radius: 4px;
+  border: 1px solid var(--border); display: flex;
+  align-items: center; justify-content: center; flex-shrink: 0;
+  color: #fff;
+}
+.moduleToggleActive .moduleCheck {
+  background: var(--accent); border-color: var(--accent);
+}
+.requestedChips {
+  display: flex; flex-wrap: wrap; gap: 6px; padding: 0 20px 12px;
+}
+.requestedChip {
+  font-size: 10px; font-family: var(--font-mono);
+  padding: 2px 8px; border-radius: 100px;
+  background: var(--bg-surface-2); border: 1px solid var(--border);
+  color: var(--text-secondary);
+}

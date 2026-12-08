@@ -102,10 +102,14 @@
   border: 1px solid var(--border);
   display: flex; align-items: center; gap: 8px;
   font-size: 11px; color: var(--risk-low); font-weight: 500;
+  text-decoration: none; transition: border-color var(--transition);
 }
+.statusSection:hover { border-color: var(--accent-border); text-decoration: none; }
+.statusSectionWarn { color: var(--risk-medium); }
+.statusSectionDown { color: var(--risk-high); }
 .statusDot {
   width: 6px; height: 6px; border-radius: 50%;
-  background: var(--risk-low); animation: pulse 2s infinite;
+  background: currentColor; animation: pulse 2s infinite;
   flex-shrink: 0;
 }
 
@@ -113,6 +117,12 @@
   padding: 16px; border-top: 1px solid var(--border);
   display: flex; align-items: center; gap: 10px;
 }
+.userLink {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px;
+  text-decoration: none; border-radius: var(--radius-sm);
+}
+.userLink:hover { text-decoration: none; }
+.userLink:hover .userName { color: var(--accent); }
 .avatar {
   width: 34px; height: 34px; border-radius: 50%;
   background: var(--accent-bg); border: 1px solid var(--accent-border);

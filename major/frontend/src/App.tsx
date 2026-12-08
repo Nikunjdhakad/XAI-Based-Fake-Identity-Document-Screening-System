@@ -9,6 +9,7 @@ import { History } from './pages/History/History';
 import { Login } from './pages/Login/Login';
 import { NotFound } from './pages/NotFound/NotFound';
 import { Results } from './pages/Results/Results';
+import { System } from './pages/System/System';
 import { Upload } from './pages/Upload/Upload';
 
 export default function App() {
@@ -25,6 +26,7 @@ export default function App() {
             <Route path="dashboard" element={<Dashboard />} />
             <Route path="upload" element={<Upload />} />
             <Route path="history" element={<History />} />
+            <Route path="system" element={<System />} />
             <Route path="documents/:id" element={<DocumentDetails />} />
             <Route path="documents/:id/analysis" element={<AnalysisProgress />} />
             <Route path="documents/:id/results" element={<Results />} />

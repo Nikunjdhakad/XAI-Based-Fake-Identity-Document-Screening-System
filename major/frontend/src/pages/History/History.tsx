@@ -30,6 +30,7 @@ export function History() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [typeFilter, setTypeFilter] = useState('');
+  const [sortField, setSortField] = useState('createdAt');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const navigate = useNavigate();
@@ -39,7 +40,7 @@ export function History() {
     const params = new URLSearchParams({
       page: String(page),
       size: String(PAGE_SIZE),
-      sort: 'createdAt',
+      sort: sortField,
     });
     if (statusFilter) params.set('status', statusFilter);
 
@@ -61,11 +62,17 @@ export function History() {
       });
 
     return () => { cancelled = true; };
-  }, [page, statusFilter]);
+  }, [page, statusFilter, sortField]);
 
   function changeStatusFilter(value: string) {
     setLoading(true);
     setStatusFilter(value);
+    setPage(0);
+  }
+
+  function changeSortField(value: string) {
+    setLoading(true);
+    setSortField(value);
     setPage(0);
   }
 
@@ -77,9 +84,10 @@ export function History() {
   function clearFilters() {
     setSearch('');
     setTypeFilter('');
-    if (statusFilter !== '' || page !== 0) {
+    if (statusFilter !== '' || sortField !== 'createdAt' || page !== 0) {
       setLoading(true);
       setStatusFilter('');
+      setSortField('createdAt');
       setPage(0);
     }
   }
@@ -90,7 +98,7 @@ export function History() {
     return matchesSearch && matchesType;
   });
 
-  const hasFilters = Boolean(search || statusFilter || typeFilter);
+  const hasFilters = Boolean(search || statusFilter || typeFilter || sortField !== 'createdAt');
 
   return (
     <div className={styles.page}>
@@ -144,6 +152,17 @@ export function History() {
           <option value="EXPERIENCE">Experience</option>
           <option value="INSTITUTIONAL">Institutional</option>
           <option value="REPORT">Report</option>
+        </select>
+        <select
+          value={sortField}
+          onChange={e => changeSortField(e.target.value)}
+          aria-label="Sort documents"
+          style={{ minWidth: 165 }}
+        >
+          <option value="createdAt">Sort: Newest</option>
+          <option value="originalFilename">Sort: Filename</option>
+          <option value="documentType">Sort: Type</option>
+          <option value="status">Sort: Status</option>
         </select>
         {hasFilters && (
           <button type="button" className="btn btn-ghost btn-sm" onClick={clearFilters}>

@@ -499,8 +499,30 @@ export function Results() {
             <div>
               <p className={styles.detailMeta}>
                 Risk score: <strong style={{ color: moduleRiskColor(forensics.riskScore) }}>{scorePercent(forensics.riskScore)}</strong>
-                {' '} · ELA mean error: {forensics.elaMeanError?.toFixed(3) ?? '—'} · {forensics.processingTimeMs}ms
+                {' '} · {forensics.processingTimeMs}ms
               </p>
+              <div className={styles.metricGrid}>
+                <div className={styles.metricTile}>
+                  <span className={styles.metricLabel}>ELA Mean Error</span>
+                  <span className={styles.metricVal}>{forensics.elaMeanError?.toFixed(3) ?? '—'}</span>
+                </div>
+                <div className={styles.metricTile}>
+                  <span className={styles.metricLabel}>Noise Mean / Std</span>
+                  <span className={styles.metricVal}>
+                    {forensics.noiseMean != null ? forensics.noiseMean.toFixed(2) : '—'}
+                    {' / '}
+                    {forensics.noiseStd != null ? forensics.noiseStd.toFixed(2) : '—'}
+                  </span>
+                </div>
+                <div className={styles.metricTile}>
+                  <span className={styles.metricLabel}>Edge Mean / Std</span>
+                  <span className={styles.metricVal}>
+                    {forensics.edgeMean != null ? forensics.edgeMean.toFixed(2) : '—'}
+                    {' / '}
+                    {forensics.edgeStd != null ? forensics.edgeStd.toFixed(2) : '—'}
+                  </span>
+                </div>
+              </div>
               <FindingsList json={forensics.findingsJson} />
             </div>
           )}
@@ -551,6 +573,20 @@ export function Results() {
                     {face.threshold != null && <> · Threshold: {(face.threshold * 100).toFixed(0)}%</>}
                     {' '} · {face.processingTimeMs}ms
                   </p>
+                  <div className={styles.metricGrid}>
+                    <div className={styles.metricTile}>
+                      <span className={styles.metricLabel}>Document Face</span>
+                      <span className={styles.metricVal}>
+                        {face.documentFaceDetected === true ? 'Detected' : face.documentFaceDetected === false ? 'Not Detected' : '—'}
+                      </span>
+                    </div>
+                    <div className={styles.metricTile}>
+                      <span className={styles.metricLabel}>Reference Face</span>
+                      <span className={styles.metricVal}>
+                        {face.referenceFaceDetected === true ? 'Detected' : face.referenceFaceDetected === false ? 'Not Detected' : '—'}
+                      </span>
+                    </div>
+                  </div>
                   {face.note && <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 8 }}>{face.note}</p>}
                   {face.errorMessage && <p className={styles.detailError}>{face.errorMessage}</p>}
                 </>
@@ -607,7 +643,7 @@ export function Results() {
           </button>
         )}
         <Link to={`/documents/${id}/analysis`} className="btn btn-ghost">
-          <ArrowLeft size={16} /> Back to Analysis
+          <ArrowLeft size={16} /> Pipeline &amp; Re-run
         </Link>
       </div>
     </div>

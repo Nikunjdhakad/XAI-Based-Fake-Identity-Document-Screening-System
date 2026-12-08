@@ -124,4 +124,4 @@
   font-size: 13px; border: 1px solid var(--risk-high-border);
   display: flex; align-items: center; gap: 8px;
 }
-.actions { display: flex; justify-content: flex-end; }
+.actions { display: flex; justify-content: flex-end; gap: 12px; flex-wrap: wrap; }
