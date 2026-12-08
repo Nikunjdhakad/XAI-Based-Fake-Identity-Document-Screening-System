@@ -1,51 +1,35 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { AlertCircle, ArrowRight, Check, Circle, CircleDot, Loader2, Play, RotateCcw, XCircle } from 'lucide-react';
+import { ArrowRight, Check, Circle, Loader2, Play, RotateCcw, XCircle } from 'lucide-react';
 import { api } from '../../api/client';
+import ErrorMessage from '../../components/ErrorMessage/ErrorMessage';
+import { StatusBadge } from '../../components/StatusBadge/StatusBadge';
 import type { AnalysisTaskResponse, DocumentResponse } from '../../types';
 import styles from './AnalysisProgress.module.css';
 
 const SELECTABLE_MODULES = [
-  { key: 'OCR', label: 'OCR Text Extraction' },
-  { key: 'FORENSICS', label: 'Image Forensics' },
-  { key: 'METADATA', label: 'Metadata Analysis' },
-  { key: 'IDENTITY', label: 'Identity Consistency' },
-  { key: 'FACE', label: 'Face Verification' },
-  { key: 'AI_MANIPULATION', label: 'AI Screening' },
+  { key: 'OCR',             label: 'OCR Text Extraction',  desc: 'Extract text content and recognition confidence scores' },
+  { key: 'FORENSICS',       label: 'Image Forensics',      desc: 'Error Level Analysis (ELA), noise floor, and edge density' },
+  { key: 'METADATA',        label: 'Metadata Inspection',  desc: 'EXIF/PDF creation headers and producer anomalies' },
+  { key: 'IDENTITY',        label: 'Identity Consistency', desc: 'Cross-field rules and date consistency validation' },
+  { key: 'FACE',            label: 'Face Verification',    desc: 'Portrait comparison when a reference photo is present' },
+  { key: 'AI_MANIPULATION', label: 'AI Screening',         desc: 'Frequency-domain, JPEG ghost, and texture regularity' },
 ] as const;
 
-const STAGES = [
-  { key: 'upload',        label: 'Upload',               desc: 'Document received and stored securely' },
-  { key: 'preprocessing', label: 'Preprocessing',        desc: 'Image normalisation and format conversion' },
-  { key: 'ocr',           label: 'OCR',                  desc: 'Extracting text and fields from document' },
-  { key: 'forensics',     label: 'Image Forensics',      desc: 'Analysing image for signs of manipulation' },
-  { key: 'metadata',      label: 'Metadata Analysis',    desc: 'Inspecting file metadata and properties' },
-  { key: 'identity',      label: 'Identity Consistency', desc: 'Checking internal field consistency' },
-  { key: 'face',          label: 'Face Verification',    desc: 'Comparing document face to reference' },
-  { key: 'ai',            label: 'AI Screening',         desc: 'Deep learning manipulation detection' },
-  { key: 'fusion',        label: 'Evidence Fusion',      desc: 'Combining module evidence into risk assessment' },
-  { key: 'report',        label: 'Report Generation',    desc: 'Compiling final screening report' },
-];
+type StepState = 'done' | 'active' | 'pending' | 'failed';
 
-type StageState = 'done' | 'active' | 'pending' | 'failed';
-
-function getStageState(taskStatus: string | undefined, idx: number): StageState {
-  if (!taskStatus || taskStatus === 'QUEUED') return idx === 0 ? 'done' : 'pending';
-  if (taskStatus === 'PROCESSING') {
-    if (idx < 1) return 'done';
-    if (idx === 1) return 'active';
-    return 'pending';
-  }
-  if (taskStatus === 'COMPLETED' || taskStatus === 'PARTIALLY_COMPLETED') return 'done';
-  if (taskStatus === 'FAILED') return idx === 0 ? 'done' : idx === 1 ? 'failed' : 'pending';
-  return 'pending';
+function formatTime(iso: string | null) {
+  if (!iso) return '—';
+  return new Date(iso).toLocaleString('en-GB', {
+    day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit',
+  });
 }
 
-function StageIcon({ state }: { state: StageState }) {
+function StepIcon({ state }: { state: StepState }) {
   if (state === 'done')   return <Check size={12} />;
-  if (state === 'active') return <Loader2 size={12} />;
+  if (state === 'active') return <Loader2 size={12} className="spinner" style={{ border: 'none' }} />;
   if (state === 'failed') return <XCircle size={12} />;
-  return <Circle size={12} />;
+  return <Circle size={11} />;
 }
 
 export function AnalysisProgress() {
@@ -136,9 +120,9 @@ export function AnalysisProgress() {
   const isDone = isResultsReady || task?.status === 'FAILED';
 
   const progressPct =
-    task?.status === 'COMPLETED' || task?.status === 'PARTIALLY_COMPLETED' ? 100
+    isResultsReady ? 100
     : task?.status === 'PROCESSING' ? 55
-    : task?.status === 'QUEUED' ? 15
+    : task?.status === 'QUEUED' ? 18
     : task?.status === 'FAILED' ? 100
     : 0;
 
@@ -152,151 +136,207 @@ export function AnalysisProgress() {
     ? task.requestedModules.split(',').map(s => s.trim()).filter(Boolean)
     : [];
 
-  return (
-    <div className={styles.page}>
-      <nav className={styles.breadcrumb} aria-label="Breadcrumb">
-        <Link to="/history">History</Link>
-        <span className={styles.sep}>/</span>
-        <Link to={`/documents/${id}`}>{doc?.filename ?? 'Document'}</Link>
-        <span className={styles.sep}>/</span>
-        <span>Analysis</span>
-      </nav>
+  const lifecycleSteps: Array<{ label: string; desc: string; state: StepState }> = task
+    ? [
+        {
+          label: 'Task Queued',
+          desc: 'Document validated and queued for background worker execution',
+          state: 'done',
+        },
+        {
+          label: 'AI Forensic Pipeline',
+          desc: 'Running OCR, image forensics, metadata, identity, face, and AI screening modules',
+          state:
+            task.status === 'QUEUED' ? 'pending'
+            : task.status === 'PROCESSING' ? 'active'
+            : task.status === 'FAILED' ? 'failed'
+            : 'done',
+        },
+        {
+          label: 'Risk Fusion & Report',
+          desc: 'Aggregating module evidence into unified risk score and PDF report',
+          state: isResultsReady ? 'done' : 'pending',
+        },
+      ]
+    : [];
 
-      <div className={styles.pageHeader}>
-        <h1>Screening Analysis</h1>
-        {doc && <p className={styles.docName}>{doc.filename}</p>}
+  return (
+    <div>
+      <div className="page-header">
+        <div className="page-header-inner">
+          <div style={{ minWidth: 0 }}>
+            <nav className="breadcrumb" aria-label="Breadcrumb">
+              <Link to="/history">Screenings</Link>
+              <span>/</span>
+              <Link to={`/documents/${id}`}>{doc?.filename ?? 'Document'}</Link>
+              <span>/</span>
+              <span>Pipeline</span>
+            </nav>
+            <h1>Screening Pipeline</h1>
+          </div>
+
+          {task && (
+            <div className={styles.headerActions}>
+              <StatusBadge status={task.status} />
+              {!isDone && <span className={styles.elapsed}>{elapsed}s elapsed</span>}
+              {isDone && (
+                <button
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => void startAnalysis(SELECTABLE_MODULES.map(m => m.key))}
+                  disabled={starting}
+                >
+                  <RotateCcw size={13} /> {task.status === 'FAILED' ? 'Retry' : 'Re-run All'}
+                </button>
+              )}
+              {isResultsReady && (
+                <Link to={`/documents/${id}/results`} className="btn btn-primary btn-sm">
+                  View Results <ArrowRight size={13} />
+                </Link>
+              )}
+            </div>
+          )}
+        </div>
       </div>
 
-      {error && (
-        <div className={styles.error} role="alert">
-          <AlertCircle size={16} style={{ flexShrink: 0 }} />
-          {error}
-        </div>
-      )}
+      <div className="page-body">
+        {error && <ErrorMessage message={error} />}
 
-      {/* No task yet — module configuration + start button */}
-      {!task && !error && (
-        <div className="card">
-          <h3 style={{ marginBottom: 8 }}>Ready to analyse</h3>
-          <p style={{ color: 'var(--text-secondary)', fontSize: 13, lineHeight: 1.6, marginBottom: 16 }}>
-            Select which forensic modules to run on this document, then start the screening pipeline.
-          </p>
-
-          <div className={styles.moduleSelectHead}>
-            <span className="label">Screening Modules ({selectedModules.length}/{SELECTABLE_MODULES.length})</span>
-            <button
-              type="button"
-              className="btn btn-ghost btn-sm"
-              onClick={() => setSelectedModules(SELECTABLE_MODULES.map(m => m.key))}
-              disabled={selectedModules.length === SELECTABLE_MODULES.length}
-            >
-              Select All
-            </button>
-          </div>
-
-          <div className={styles.moduleGrid}>
-            {SELECTABLE_MODULES.map(m => {
-              const active = selectedModules.includes(m.key);
-              return (
+        <div className={styles.grid}>
+          {/* ── Left column: Configuration or Live Lifecycle ── */}
+          {!task ? (
+            <section className="panel">
+              <div className={styles.panelHead}>
+                <h2 className={styles.panelTitle}>Configure Screening Modules</h2>
                 <button
-                  key={m.key}
                   type="button"
-                  className={`${styles.moduleToggle} ${active ? styles.moduleToggleActive : ''}`}
-                  onClick={() => toggleModule(m.key)}
-                  aria-pressed={active}
+                  className="btn btn-subtle btn-sm"
+                  onClick={() => setSelectedModules(SELECTABLE_MODULES.map(m => m.key))}
+                  disabled={selectedModules.length === SELECTABLE_MODULES.length}
                 >
-                  <span className={styles.moduleCheck}>{active && <Check size={11} />}</span>
-                  <span>{m.label}</span>
+                  Select All
                 </button>
-              );
-            })}
-          </div>
+              </div>
+              <div className={styles.panelBody}>
+                <p className={styles.lead}>
+                  Choose the forensic checks to run on this document. All 6 modules are enabled by default.
+                </p>
 
-          <button
-            className="btn btn-primary"
-            onClick={() => void startAnalysis()}
-            disabled={starting || selectedModules.length === 0}
-          >
-            {starting ? (
-              <><span className="spinner" /> Starting…</>
-            ) : (
-              <><Play size={16} /> Start Screening</>
-            )}
-          </button>
-        </div>
-      )}
+                <div className={styles.moduleList}>
+                  {SELECTABLE_MODULES.map(m => {
+                    const active = selectedModules.includes(m.key);
+                    return (
+                      <button
+                        key={m.key}
+                        type="button"
+                        className={`${styles.moduleRow} ${active ? styles.moduleRowActive : ''}`}
+                        onClick={() => toggleModule(m.key)}
+                        aria-pressed={active}
+                      >
+                        <span className={styles.checkBox}>{active && <Check size={11} />}</span>
+                        <div>
+                          <div className={styles.moduleName}>{m.label}</div>
+                          <div className={styles.moduleDesc}>{m.desc}</div>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
 
-      {task && (
-        <>
-          {/* Status bar + progress */}
-          <div className={styles.statusCard}>
-            <div className={styles.statusBar}>
-              <span className={styles.taskStatus} data-status={task.status}>
-                {task.status === 'FAILED' ? <XCircle size={15} /> : <CircleDot size={15} />}
-                {task.status === 'QUEUED' ? 'Queued'
-                  : task.status === 'PROCESSING' ? 'Processing…'
-                  : task.status === 'COMPLETED' ? 'Completed'
-                  : task.status === 'PARTIALLY_COMPLETED' ? 'Completed (Partial)'
-                  : 'Failed'}
-              </span>
-              {!isDone && <span className={styles.elapsed}>Elapsed: {elapsed}s</span>}
-              <div style={{ marginLeft: 'auto', display: 'flex', gap: 8 }}>
-                {isDone && (
+                <div>
                   <button
-                    className="btn btn-ghost btn-sm"
-                    onClick={() => void startAnalysis(SELECTABLE_MODULES.map(m => m.key))}
-                    disabled={starting}
+                    className="btn btn-primary"
+                    onClick={() => void startAnalysis()}
+                    disabled={starting || selectedModules.length === 0}
                   >
-                    <RotateCcw size={14} /> {task.status === 'FAILED' ? 'Retry' : 'Re-run'}
+                    {starting ? <><span className="spinner" /> Starting…</> : <><Play size={14} /> Start Screening</>}
                   </button>
-                )}
-                {isResultsReady && (
-                  <Link to={`/documents/${id}/results`} className="btn btn-primary btn-sm">
-                    View Results <ArrowRight size={14} />
-                  </Link>
-                )}
+                </div>
               </div>
-            </div>
-            {requestedList.length > 0 && (
-              <div className={styles.requestedChips}>
-                {requestedList.map(m => (
-                  <span key={m} className={styles.requestedChip}>{m}</span>
-                ))}
+            </section>
+          ) : (
+            <section className="panel" style={{ overflow: 'hidden' }}>
+              <div className={styles.panelHead}>
+                <h2 className={styles.panelTitle}>Execution Progress</h2>
+                <span className="mono" style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                  Job {task.jobId.slice(0, 8)}
+                </span>
               </div>
-            )}
-            <div className={styles.progressTrack}>
-              <div
-                className={styles.progressFill}
-                style={{ width: `${progressPct}%`, background: progressColor }}
-              />
-            </div>
-          </div>
+              <div className={styles.progressTrack}>
+                <div className={styles.progressFill} style={{ width: `${progressPct}%`, background: progressColor }} />
+              </div>
+              <div className={styles.lifecycleList}>
+                {lifecycleSteps.map(step => {
+                  const cls =
+                    step.state === 'done' ? styles.stepDone
+                    : step.state === 'active' ? styles.stepActive
+                    : step.state === 'failed' ? styles.stepFailed
+                    : styles.stepPending;
+                  return (
+                    <div key={step.label} className={`${styles.lifecycleStep} ${cls}`}>
+                      <div className={styles.stepIcon}><StepIcon state={step.state} /></div>
+                      <div>
+                        <div className={styles.stepLabel}>{step.label}</div>
+                        <div className={styles.stepDesc}>{step.desc}</div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
 
-          {/* Pipeline timeline */}
-          <div className={styles.pipeline} aria-label="Analysis pipeline">
-            {STAGES.map((stage, idx) => {
-              const s = getStageState(task.status, idx);
-              return (
-                <div key={stage.key} className={`${styles.stage} ${styles[s]}`}>
-                  <div className={styles.stageIcon} aria-hidden="true">
-                    <StageIcon state={s} />
+          {/* ── Right column: Job Metadata or Module Reference ── */}
+          <aside style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            {task && (
+              <section className="panel">
+                <div className={styles.panelHead}>
+                  <h2 className={styles.panelTitle}>Job Telemetry</h2>
+                </div>
+                <div className={styles.metaTable}>
+                  <div className={styles.metaRow}>
+                    <span className={styles.metaKey}>Job ID</span>
+                    <span className={`mono ${styles.metaVal}`}>{task.jobId}</span>
                   </div>
-                  <div className={styles.stageBody}>
-                    <div className={styles.stageLabel}>{stage.label}</div>
-                    <div className={styles.stageDesc}>{stage.desc}</div>
+                  <div className={styles.metaRow}>
+                    <span className={styles.metaKey}>Requested</span>
+                    <span className={`num ${styles.metaVal}`}>{formatTime(task.requestedAt)}</span>
+                  </div>
+                  <div className={styles.metaRow}>
+                    <span className={styles.metaKey}>Started</span>
+                    <span className={`num ${styles.metaVal}`}>{formatTime(task.startedAt)}</span>
+                  </div>
+                  <div className={styles.metaRow}>
+                    <span className={styles.metaKey}>Completed</span>
+                    <span className={`num ${styles.metaVal}`}>{formatTime(task.completedAt)}</span>
                   </div>
                 </div>
-              );
-            })}
-          </div>
+                {requestedList.length > 0 && (
+                  <div style={{ padding: '12px 18px', borderTop: '1px solid var(--border-light)' }}>
+                    <div className="label" style={{ marginBottom: 8 }}>Requested Modules</div>
+                    <div className={styles.chips}>
+                      {requestedList.map(m => <span key={m} className={styles.chip}>{m}</span>)}
+                    </div>
+                  </div>
+                )}
+              </section>
+            )}
 
-          <p className={styles.note}>
-            Detailed per-module progress is tracked live. The stages above reflect
-            the analysis job lifecycle. Processing time depends on document
-            complexity and AI module load.
-          </p>
-        </>
-      )}
+            <section className="panel">
+              <div className={styles.panelHead}>
+                <h2 className={styles.panelTitle}>Pipeline Reference</h2>
+              </div>
+              <div className={styles.metaTable}>
+                {SELECTABLE_MODULES.map(m => (
+                  <div key={m.key} className={styles.metaRow}>
+                    <span style={{ color: 'var(--text-primary)', fontWeight: 500 }}>{m.label}</span>
+                    <span className="mono" style={{ color: 'var(--text-muted)', fontSize: 11 }}>{m.key}</span>
+                  </div>
+                ))}
+              </div>
+            </section>
+          </aside>
+        </div>
+      </div>
     </div>
   );
 }

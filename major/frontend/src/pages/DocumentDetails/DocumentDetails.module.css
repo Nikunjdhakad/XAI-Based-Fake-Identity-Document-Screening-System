@@ -1,48 +1,105 @@
-.page {
-  padding: 32px; max-width: 920px; display: flex;
-  flex-direction: column; gap: 24px; animation: fadeIn 0.2s ease;
+.titleRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
 }
-.breadcrumb { font-size: 12px; color: var(--text-muted); display: flex; align-items: center; gap: 6px; }
-.breadcrumb a { color: var(--accent); }
-.sep { color: var(--text-muted); }
-
-.pageHeader {
-  display: flex; align-items: flex-start;
-  justify-content: space-between; gap: 20px; flex-wrap: wrap;
+.docName {
+  font-size: 19px;
+  word-break: break-all;
 }
-.titleBlock { min-width: 0; flex: 1; }
-.docName { font-size: 22px; word-break: break-all; margin-bottom: 10px; }
-.meta { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.headerActions { display: flex; gap: 10px; flex-shrink: 0; align-items: center; }
+.headerActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
 
 .confirmBar {
-  display: flex; align-items: center; justify-content: space-between; gap: 16px;
-  padding: 12px 16px; background: var(--risk-high-bg);
-  border: 1px solid var(--risk-high-border); border-radius: var(--radius-lg);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 16px;
+  background: var(--risk-high-bg);
+  border: 1px solid var(--risk-high-border);
+  border-radius: var(--radius-lg);
   flex-wrap: wrap;
 }
 .confirmText { font-size: 13px; color: var(--text-primary); }
 .confirmActions { display: flex; gap: 8px; }
 
-.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
-@media (max-width: 768px) { .grid { grid-template-columns: 1fr; } }
-
-.infoCard { display: flex; flex-direction: column; gap: 16px; }
-.infoTitle { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
-.infoIcon { color: var(--accent); flex-shrink: 0; }
-
-.dl { display: grid; grid-template-columns: auto 1fr; gap: 12px 24px; font-size: 13px; }
-.dl dt {
-  color: var(--text-muted); font-size: 11px; font-weight: 600;
-  text-transform: uppercase; letter-spacing: 0.06em;
-  align-self: center; white-space: nowrap;
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(300px, 1fr);
+  gap: 20px;
+  align-items: start;
 }
-.dl dd { margin: 0; color: var(--text-primary); word-break: break-word; }
+@media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
 
-.analysisCard { display: flex; flex-direction: column; gap: 16px; }
-.analysisMsg {
-  color: var(--text-secondary); font-size: 13px; line-height: 1.7;
+.panelHead {
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
 }
-.analysisActions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: auto; }
+.panelTitle { font-size: 13.5px; font-weight: 600; color: var(--text-primary); }
+.panelBody {
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
 
-.state { padding: 40px 32px; color: var(--text-secondary); font-size: 14px; }
+.statusMessage {
+  font-size: 13px;
+  color: var(--text-secondary);
+  line-height: 1.6;
+}
+
+.notesBlock {
+  padding: 12px 14px;
+  background: var(--bg-primary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.notesLabel {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}
+.notesText {
+  font-size: 13px;
+  color: var(--text-primary);
+  line-height: 1.5;
+}
+
+.propTable {
+  display: flex;
+  flex-direction: column;
+}
+.propRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 18px;
+  border-bottom: 1px solid var(--border-light);
+  font-size: 12.5px;
+}
+.propRow:last-child { border-bottom: none; }
+.propKey { color: var(--text-muted); flex-shrink: 0; }
+.propVal { color: var(--text-primary); text-align: right; word-break: break-all; }
+
+.state {
+  padding: 40px 32px;
+  color: var(--text-secondary);
+  font-size: 13.5px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}

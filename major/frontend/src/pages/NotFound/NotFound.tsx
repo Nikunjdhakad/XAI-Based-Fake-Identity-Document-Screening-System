@@ -1,30 +1,27 @@
 import { Link } from 'react-router-dom';
-import { ShieldX } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 
 export function NotFound() {
   return (
     <div style={{
-      display: 'flex', flexDirection: 'column', alignItems: 'center',
-      justifyContent: 'center', minHeight: '60vh', textAlign: 'center',
-      gap: '16px', padding: '40px', animation: 'fadeIn 0.2s ease',
+      display: 'flex',
+      flexDirection: 'column',
+      alignItems: 'center',
+      justifyContent: 'center',
+      minHeight: '70vh',
+      textAlign: 'center',
+      gap: 12,
+      padding: 32,
     }}>
-      <div style={{
-        width: 64, height: 64, borderRadius: 'var(--radius-lg)',
-        background: 'var(--bg-surface-2)', border: '1px solid var(--border)',
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-        color: 'var(--text-muted)', marginBottom: 8,
-      }}>
-        <ShieldX size={32} />
-      </div>
-      <div style={{ fontSize: 48, fontWeight: 700, color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', lineHeight: 1 }}>
-        404
-      </div>
-      <h1 style={{ margin: 0, color: 'var(--text-primary)' }}>Page Not Found</h1>
-      <p style={{ color: 'var(--text-secondary)', maxWidth: 400, lineHeight: 1.6 }}>
-        The page you're looking for doesn't exist or you may not have access to it.
+      <span className="mono" style={{ fontSize: 13, color: 'var(--text-muted)', letterSpacing: '0.08em' }}>
+        404 · NOT FOUND
+      </span>
+      <h1>Page not found</h1>
+      <p style={{ color: 'var(--text-secondary)', maxWidth: 380, fontSize: 13, lineHeight: 1.6 }}>
+        The requested document or workspace view does not exist or you do not have permission to view it.
       </p>
-      <Link to="/dashboard" className="btn btn-primary" style={{ marginTop: 8 }}>
-        Go to Dashboard
+      <Link to="/dashboard" className="btn btn-primary btn-sm" style={{ marginTop: 8 }}>
+        <ArrowLeft size={14} /> Return to Overview
       </Link>
     </div>
   );

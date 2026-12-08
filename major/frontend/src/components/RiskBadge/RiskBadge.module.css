@@ -1,11 +1,17 @@
 .badge {
-  display: inline-flex; align-items: center; gap: 4px;
-  padding: 3px 10px; border-radius: 100px;
-  font-size: 11px; font-weight: 600;
-  text-transform: uppercase; letter-spacing: 0.06em;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
   border: 1px solid transparent;
+  font-variant-numeric: tabular-nums;
 }
-.high { background: var(--risk-high-bg); color: var(--risk-high); border-color: var(--risk-high-border); }
-.medium { background: var(--risk-medium-bg); color: var(--risk-medium); border-color: var(--risk-medium-border); }
-.low { background: var(--risk-low-bg); color: var(--risk-low); border-color: var(--risk-low-border); }
-.pending { background: var(--bg-surface-2); color: var(--text-muted); border-color: var(--border); }
+.high    { background: var(--risk-high-bg);   color: var(--risk-high);   border-color: var(--risk-high-border); }
+.medium  { background: var(--risk-medium-bg); color: var(--risk-medium); border-color: var(--risk-medium-border); }
+.low     { background: var(--risk-low-bg);    color: var(--risk-low);    border-color: var(--risk-low-border); }
+.pending { background: var(--bg-surface-2);   color: var(--text-muted);  border-color: var(--border); }

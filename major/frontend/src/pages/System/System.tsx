@@ -1,8 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import {
-  BrainCircuit, Cpu, Database, FileSearch, Fingerprint,
-  RefreshCw, ScanFace, Server, Shield, UserCheck,
-} from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import { api } from '../../api/client';
 import ErrorMessage from '../../components/ErrorMessage/ErrorMessage';
 import { useAuth } from '../../context/AuthContext';
@@ -10,12 +7,12 @@ import type { HealthStatus } from '../../types';
 import styles from './System.module.css';
 
 const PIPELINE_MODULES = [
-  { key: 'OCR', title: 'OCR Extraction', icon: FileSearch, desc: 'Extracts text, document identifiers, and confidence metrics via Tesseract.' },
-  { key: 'FORENSICS', title: 'Image Forensics', icon: Fingerprint, desc: 'Error Level Analysis (ELA), noise floor variance, and edge density anomaly detection.' },
-  { key: 'METADATA', title: 'Metadata Inspection', icon: Database, desc: 'Inspects EXIF/PDF creation properties, software signatures, and timestamp anomalies.' },
-  { key: 'IDENTITY', title: 'Identity Consistency', icon: Shield, desc: 'Cross-checks dates, required fields, and structural rules across extracted OCR text.' },
-  { key: 'FACE', title: 'Face Verification', icon: ScanFace, desc: 'Compares document portrait against an optional reference photo using biometric similarity.' },
-  { key: 'AI_MANIPULATION', title: 'AI Screening', icon: BrainCircuit, desc: 'Frequency-domain, JPEG ghost, gradient, and texture regularity manipulation screening.' },
+  { key: 'OCR',             name: 'OCR Text Extraction',  engine: 'Tesseract OCR',       desc: 'Extracts raw text, page counts, and token confidence metrics.' },
+  { key: 'FORENSICS',       name: 'Image Forensics',      engine: 'OpenCV ELA / Noise',  desc: 'Detects compression discrepancies, noise variance, and edge anomalies.' },
+  { key: 'METADATA',        name: 'Metadata Inspection',  engine: 'Pillow / PyMuPDF',    desc: 'Audits EXIF and PDF creator/producer headers and date consistency.' },
+  { key: 'IDENTITY',        name: 'Identity Consistency', engine: 'Rule Engine',         desc: 'Cross-validates extracted identifiers, dates, and field structure.' },
+  { key: 'FACE',            name: 'Face Verification',    engine: 'Haar + HOG',          desc: 'Compares document portrait against optional reference photo.' },
+  { key: 'AI_MANIPULATION', name: 'AI Screening',         engine: 'Spectral & Ghost',    desc: 'Evaluates frequency spectra, JPEG ghosts, gradients, and texture regularity.' },
 ];
 
 function statusClass(val: string | undefined) {
@@ -50,121 +47,128 @@ export function System() {
   }, []);
 
   return (
-    <div className={styles.page}>
-      <div className={styles.pageHeader}>
-        <div>
-          <h1>System &amp; Profile</h1>
-          <p className={styles.subtitle}>Analyst account credentials and live service telemetry</p>
+    <div>
+      <div className="page-header">
+        <div className="page-header-inner">
+          <div>
+            <h1>System &amp; Profile</h1>
+            <p className="page-subtitle">Authenticated analyst details and live backend service telemetry</p>
+          </div>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={fetchHealth} disabled={loading}>
+            <RefreshCw size={13} className={loading ? 'spinner' : undefined} />
+            {loading ? 'Checking…' : 'Refresh Health'}
+          </button>
         </div>
-        <button type="button" className="btn btn-ghost btn-sm" onClick={fetchHealth} disabled={loading}>
-          <RefreshCw size={14} className={loading ? 'spinner' : undefined} />
-          {loading ? 'Checking…' : 'Refresh Health'}
-        </button>
       </div>
 
-      {error && <ErrorMessage message={error} />}
+      <div className="page-body">
+        {error && <ErrorMessage message={error} />}
 
-      <div className={styles.grid2}>
-        {/* ── Analyst profile ── */}
-        <div className="card">
-          <div className={styles.sectionHeader}>
-            <h3 className={styles.sectionTitle}>
-              <UserCheck size={16} className={styles.sectionIcon} />
-              Analyst Profile
-            </h3>
-          </div>
-          {user && (
-            <dl className={styles.dl}>
-              <dt>Full Name</dt><dd>{user.fullName}</dd>
-              <dt>Username</dt><dd className="mono">{user.username}</dd>
-              <dt>Email</dt><dd>{user.email}</dd>
-              <dt>Role</dt><dd className="mono">{user.role}</dd>
-              <dt>Account ID</dt><dd className="mono">{user.id}</dd>
-              <dt>Created</dt>
-              <dd>{new Date(user.createdAt).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}</dd>
-            </dl>
-          )}
-        </div>
+        <div className={styles.grid2}>
+          <section className="panel">
+            <div className={styles.panelHead}>
+              <h2 className={styles.panelTitle}>Analyst Account</h2>
+              {user && <span className={styles.panelMeta}>{user.role}</span>}
+            </div>
+            {user && (
+              <div className={styles.propList}>
+                <div className={styles.propRow}>
+                  <span className={styles.propKey}>Full Name</span>
+                  <span className={styles.propVal}>{user.fullName}</span>
+                </div>
+                <div className={styles.propRow}>
+                  <span className={styles.propKey}>Username</span>
+                  <span className={`mono ${styles.propVal}`}>{user.username}</span>
+                </div>
+                <div className={styles.propRow}>
+                  <span className={styles.propKey}>Email</span>
+                  <span className={styles.propVal}>{user.email}</span>
+                </div>
+                <div className={styles.propRow}>
+                  <span className={styles.propKey}>Account ID</span>
+                  <span className={`mono ${styles.propVal}`}>{user.id}</span>
+                </div>
+                <div className={styles.propRow}>
+                  <span className={styles.propKey}>Member Since</span>
+                  <span className={`num ${styles.propVal}`}>
+                    {new Date(user.createdAt).toLocaleDateString('en-GB', {
+                      day: '2-digit', month: 'short', year: 'numeric',
+                    })}
+                  </span>
+                </div>
+              </div>
+            )}
+          </section>
 
-        {/* ── Live Infrastructure Health ── */}
-        <div className="card">
-          <div className={styles.sectionHeader}>
-            <h3 className={styles.sectionTitle}>
-              <Server size={16} className={styles.sectionIcon} />
-              Service Health
-            </h3>
-          </div>
-          <div className={styles.serviceList}>
-            <div className={styles.serviceRow}>
-              <div className={styles.serviceLeft}>
-                <Server size={16} className={styles.serviceIcon} />
+          <section className="panel">
+            <div className={styles.panelHead}>
+              <h2 className={styles.panelTitle}>Service Health</h2>
+              {health?.timestamp && (
+                <span className={styles.panelMeta}>
+                  {new Date(health.timestamp).toLocaleTimeString('en-GB')}
+                </span>
+              )}
+            </div>
+            <div className={styles.propList}>
+              <div className={styles.propRow}>
                 <div>
                   <div className={styles.serviceName}>Backend API</div>
                   <div className={styles.serviceSub}>{health?.service ?? 'verilens-backend'}</div>
                 </div>
+                <span className={`${styles.pill} ${error ? styles.pillDown : statusClass(health?.status)}`}>
+                  {error ? 'DOWN' : (health?.status ?? 'CHECKING')}
+                </span>
               </div>
-              <span className={`${styles.pill} ${error ? styles.pillDown : statusClass(health?.status)}`}>
-                {error ? 'DOWN' : (health?.status ?? 'CHECKING')}
-              </span>
-            </div>
-
-            <div className={styles.serviceRow}>
-              <div className={styles.serviceLeft}>
-                <Database size={16} className={styles.serviceIcon} />
+              <div className={styles.propRow}>
                 <div>
                   <div className={styles.serviceName}>PostgreSQL Database</div>
-                  <div className={styles.serviceSub}>Documents, audit logs &amp; results</div>
+                  <div className={styles.serviceSub}>Documents, tasks, audit logs &amp; reports</div>
                 </div>
+                <span className={`${styles.pill} ${error ? styles.pillDown : statusClass(health?.database)}`}>
+                  {error ? 'DOWN' : (health?.database ?? 'CHECKING')}
+                </span>
               </div>
-              <span className={`${styles.pill} ${error ? styles.pillDown : statusClass(health?.database)}`}>
-                {error ? 'DOWN' : (health?.database ?? 'CHECKING')}
-              </span>
-            </div>
-
-            <div className={styles.serviceRow}>
-              <div className={styles.serviceLeft}>
-                <Cpu size={16} className={styles.serviceIcon} />
+              <div className={styles.propRow}>
                 <div>
-                  <div className={styles.serviceName}>Python AI Screening Engine</div>
-                  <div className={styles.serviceSub}>OCR, Forensics, Face &amp; AI Models</div>
+                  <div className={styles.serviceName}>Python AI Service</div>
+                  <div className={styles.serviceSub}>Forensic &amp; deep learning screening engine</div>
                 </div>
+                <span className={`${styles.pill} ${error ? styles.pillDown : statusClass(health?.aiService)}`}>
+                  {error ? 'DOWN' : (health?.aiService ?? 'CHECKING')}
+                </span>
               </div>
-              <span className={`${styles.pill} ${error ? styles.pillDown : statusClass(health?.aiService)}`}>
-                {error ? 'DOWN' : (health?.aiService ?? 'CHECKING')}
-              </span>
             </div>
+          </section>
+        </div>
+
+        <section className="panel" style={{ overflow: 'hidden' }}>
+          <div className={styles.panelHead}>
+            <h2 className={styles.panelTitle}>Screening Modules</h2>
+            <span className={styles.panelMeta}>6 active signals</span>
           </div>
-
-          {health?.timestamp && (
-            <div className={styles.checkedAt}>
-              Last verified: {new Date(health.timestamp).toLocaleString('en-GB')}
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* ── Screening Pipeline Capabilities ── */}
-      <div className="card">
-        <div className={styles.sectionHeader}>
-          <h3 className={styles.sectionTitle}>
-            <Shield size={16} className={styles.sectionIcon} />
-            Active Screening Pipeline Modules
-          </h3>
-        </div>
-        <div className={styles.modulesGrid}>
-          {PIPELINE_MODULES.map(m => {
-            const Icon = m.icon;
-            return (
-              <div key={m.key} className={styles.moduleCard}>
-                <div className={styles.moduleHead}>
-                  <Icon size={15} className={styles.sectionIcon} />
-                  <span>{m.title}</span>
-                </div>
-                <p className={styles.moduleDesc}>{m.desc}</p>
-              </div>
-            );
-          })}
-        </div>
+          <div className={styles.tableScroll}>
+            <table>
+              <thead>
+                <tr>
+                  <th>Module</th>
+                  <th>Key</th>
+                  <th>Engine</th>
+                  <th>Scope</th>
+                </tr>
+              </thead>
+              <tbody>
+                {PIPELINE_MODULES.map(m => (
+                  <tr key={m.key} style={{ cursor: 'default' }}>
+                    <td style={{ fontWeight: 500, color: 'var(--text-primary)' }}>{m.name}</td>
+                    <td className="mono" style={{ color: 'var(--text-muted)' }}>{m.key}</td>
+                    <td style={{ color: 'var(--text-secondary)', fontSize: 12.5 }}>{m.engine}</td>
+                    <td style={{ color: 'var(--text-secondary)', fontSize: 12.5 }}>{m.desc}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
       </div>
     </div>
   );

@@ -1,11 +1,15 @@
 .badge {
-  display: inline-flex; align-items: center; gap: 4px;
-  padding: 3px 10px; border-radius: 100px;
-  font-size: 11px; font-weight: 600;
-  letter-spacing: 0.04em;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
   border: 1px solid transparent;
 }
-.uploaded, .queued { background: rgba(79,142,247,0.08); color: var(--accent); border-color: var(--accent-border); }
+.uploaded, .queued { background: var(--accent-bg); color: var(--accent); border-color: var(--accent-border); }
 .processing { background: var(--risk-medium-bg); color: var(--risk-medium); border-color: var(--risk-medium-border); }
 .completed { background: var(--risk-low-bg); color: var(--risk-low); border-color: var(--risk-low-border); }
 .failed { background: var(--risk-high-bg); color: var(--risk-high); border-color: var(--risk-high-border); }

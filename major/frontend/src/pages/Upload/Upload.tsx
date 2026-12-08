@@ -7,18 +7,18 @@ import {
   useRef,
   useState,
 } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { AlertCircle, FileText, Play, ScanFace, ShieldCheck, Upload as UploadIcon, X } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { AlertCircle, FileText, Play, ScanFace, Upload as UploadIcon, X } from 'lucide-react';
 import { api, ApiException } from '../../api/client';
 import type { DocumentResponse } from '../../types';
 import styles from './Upload.module.css';
 
 const DOC_TYPES = [
-  { value: 'IDENTITY',      label: 'Identity' },
-  { value: 'CERTIFICATE',   label: 'Certificate' },
-  { value: 'EXPERIENCE',    label: 'Experience' },
-  { value: 'INSTITUTIONAL', label: 'Institutional' },
-  { value: 'REPORT',        label: 'Report' },
+  { value: 'IDENTITY',      label: 'Identity',      hint: 'Passports, IDs, licenses' },
+  { value: 'CERTIFICATE',   label: 'Certificate',   hint: 'Academic degrees, credentials' },
+  { value: 'EXPERIENCE',    label: 'Experience',    hint: 'Employment & reference letters' },
+  { value: 'INSTITUTIONAL', label: 'Institutional', hint: 'Official records & filings' },
+  { value: 'REPORT',        label: 'Report',        hint: 'Financial, lab, or audit PDFs' },
 ];
 
 const ALLOWED_MIME = ['application/pdf', 'image/jpeg', 'image/png'];
@@ -56,17 +56,8 @@ export function Upload() {
     [faceFile],
   );
 
-  useEffect(() => {
-    return () => {
-      if (filePreview) URL.revokeObjectURL(filePreview);
-    };
-  }, [filePreview]);
-
-  useEffect(() => {
-    return () => {
-      if (facePreview) URL.revokeObjectURL(facePreview);
-    };
-  }, [facePreview]);
+  useEffect(() => () => { if (filePreview) URL.revokeObjectURL(filePreview); }, [filePreview]);
+  useEffect(() => () => { if (facePreview) URL.revokeObjectURL(facePreview); }, [facePreview]);
 
   function validateFile(f: File): boolean {
     if (!ALLOWED_MIME.includes(f.type) && !ALLOWED_EXT.test(f.name)) {
@@ -115,7 +106,6 @@ export function Upload() {
           navigate(`/documents/${doc.id}/analysis`);
           return;
         } catch {
-          // Document uploaded successfully; fall back to details page if analysis initiation failed
           navigate(`/documents/${doc.id}`);
           return;
         }
@@ -133,187 +123,233 @@ export function Upload() {
     void submitUpload(true);
   }
 
+  const selectedCategory = DOC_TYPES.find(t => t.value === docType);
+
   return (
-    <div className={styles.page}>
-      <div className={styles.pageHeader}>
-        <h1>New Screening</h1>
-        <p className={styles.subtitle}>Upload a document to begin multi-signal forensic analysis</p>
+    <div>
+      <div className="page-header">
+        <div className="page-header-inner">
+          <div>
+            <h1>New Screening</h1>
+            <p className="page-subtitle">Upload a document and optional reference portrait to initiate screening</p>
+          </div>
+          <Link to="/dashboard" className="btn btn-ghost btn-sm">Cancel</Link>
+        </div>
       </div>
 
-      <form onSubmit={handleSubmit} className={styles.form} noValidate>
-        <div className={styles.grid}>
-          {/* ── Document file section ── */}
-          <div className={styles.section}>
-            <h3 className={styles.sectionTitle}>
-              <FileText size={16} className={styles.sectionIcon} />
-              Document File
-            </h3>
-
-            <div
-              className={`${styles.dropZone} ${dragging ? styles.dragging : ''} ${file ? styles.hasFile : ''}`}
-              onDragOver={e => { e.preventDefault(); setDragging(true); }}
-              onDragLeave={() => setDragging(false)}
-              onDrop={onDrop}
-              onClick={() => fileRef.current?.click()}
-              role="button"
-              tabIndex={0}
-              aria-label="Upload document — click or drag and drop"
-              onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && fileRef.current?.click()}
-            >
-              <input ref={fileRef} type="file" accept=".pdf,.jpg,.jpeg,.png" hidden onChange={onFileChange} />
-              {file ? (
-                <div className={styles.fileInfo}>
-                  <div className={styles.fileIconWrap}>
-                    {filePreview ? <img src={filePreview} alt="" className={styles.thumbImg} /> : <FileText size={18} />}
+      <div className="page-body">
+        <form onSubmit={handleSubmit} className={styles.layout} noValidate>
+          {/* ── Left Column: Files ── */}
+          <div className={styles.col}>
+            <section className="panel">
+              <div className={styles.panelHead}>
+                <h2 className={styles.panelTitle}>1. Primary Document</h2>
+                <span className={styles.panelSub}>PDF, JPG, PNG · Max 20 MB</span>
+              </div>
+              <div className={styles.panelBody}>
+                <input ref={fileRef} type="file" accept=".pdf,.jpg,.jpeg,.png" hidden onChange={onFileChange} />
+                {file ? (
+                  <div className={styles.selectedFile}>
+                    {filePreview && (
+                      <div className={styles.previewFrame}>
+                        <img src={filePreview} alt="Document preview" className={styles.previewImg} />
+                      </div>
+                    )}
+                    <div className={styles.fileRow}>
+                      <div className={styles.fileBadge}>
+                        <FileText size={16} />
+                      </div>
+                      <div className={styles.fileText}>
+                        <div className={styles.fileName}>{file.name}</div>
+                        <div className={styles.fileMeta}>{formatBytes(file.size)} · {file.type || 'document'}</div>
+                      </div>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={() => fileRef.current?.click()}
+                      >
+                        Replace
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-subtle btn-sm"
+                        onClick={() => { setFile(null); if (fileRef.current) fileRef.current.value = ''; }}
+                        aria-label="Remove file"
+                      >
+                        <X size={15} />
+                      </button>
+                    </div>
                   </div>
-                  <div className={styles.fileText}>
-                    <div className={styles.fileName}>{file.name}</div>
-                    <div className={styles.fileMeta}>{formatBytes(file.size)} · {file.type || 'file'}</div>
-                  </div>
-                  <button
-                    type="button"
-                    className={styles.clearBtn}
-                    onClick={e => { e.stopPropagation(); setFile(null); if (fileRef.current) fileRef.current.value = ''; }}
-                    aria-label="Remove file"
+                ) : (
+                  <div
+                    className={`${styles.dropZone} ${dragging ? styles.dragging : ''}`}
+                    onDragOver={e => { e.preventDefault(); setDragging(true); }}
+                    onDragLeave={() => setDragging(false)}
+                    onDrop={onDrop}
+                    onClick={() => fileRef.current?.click()}
+                    role="button"
+                    tabIndex={0}
+                    aria-label="Upload document — click or drag and drop"
+                    onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && fileRef.current?.click()}
                   >
-                    <X size={16} />
-                  </button>
-                </div>
-              ) : (
-                <div className={styles.dropPrompt}>
-                  <UploadIcon size={28} className={styles.dropIcon} />
-                  <span className={styles.dropMain}>Drop document here or click to browse</span>
-                  <span className={styles.dropSub}>PDF, JPG, PNG · Max 20 MB</span>
-                </div>
-              )}
-            </div>
-
-            {filePreview && (
-              <div className={styles.previewBox}>
-                <img src={filePreview} alt="Document preview" className={styles.previewImg} />
+                    <UploadIcon size={22} className={styles.dropIcon} />
+                    <div className={styles.dropMain}>Drop document here or click to select</div>
+                    <div className={styles.dropSub}>Scanned image or PDF up to 20 MB</div>
+                  </div>
+                )}
               </div>
-            )}
+            </section>
 
-            <div className={styles.fields}>
-              <div className={styles.field}>
-                <span className="label">Document Type</span>
-                <div className={styles.typeGrid} role="radiogroup" aria-label="Document Type">
-                  {DOC_TYPES.map(t => (
-                    <button
-                      key={t.value}
-                      type="button"
-                      className={`${styles.typeCard} ${docType === t.value ? styles.selected : ''}`}
-                      onClick={() => setDocType(t.value)}
-                      role="radio"
-                      aria-checked={docType === t.value}
-                    >
-                      {t.label}
-                    </button>
-                  ))}
-                </div>
+            <section className="panel">
+              <div className={styles.panelHead}>
+                <h2 className={styles.panelTitle}>2. Reference Portrait</h2>
+                <span className={styles.panelSub}>Optional · Enables face verification</span>
               </div>
-
-              <div className={styles.field}>
-                <label htmlFor="description" className="label">
-                  Description <span style={{ color: 'var(--text-muted)', textTransform: 'none', letterSpacing: 0 }}>(optional)</span>
-                </label>
-                <textarea
-                  id="description"
-                  value={description}
-                  onChange={e => setDescription(e.target.value)}
-                  rows={2}
-                  placeholder="Brief description of the document…"
-                  style={{ width: '100%', resize: 'vertical' }}
+              <div className={styles.panelBody}>
+                <input
+                  ref={faceRef}
+                  type="file"
+                  accept=".jpg,.jpeg,.png"
+                  hidden
+                  onChange={e => { const f = e.target.files?.[0]; setFaceFile(f ?? null); }}
                 />
+                {faceFile ? (
+                  <div className={`${styles.faceDrop} ${styles.hasFace}`}>
+                    {facePreview ? (
+                      <img src={facePreview} alt="Reference face preview" className={styles.faceThumb} />
+                    ) : (
+                      <ScanFace size={18} className={styles.dropIcon} />
+                    )}
+                    <div className={styles.fileText}>
+                      <div className={styles.fileName}>{faceFile.name}</div>
+                      <div className={styles.fileMeta}>{formatBytes(faceFile.size)}</div>
+                    </div>
+                    <button
+                      type="button"
+                      className="btn btn-subtle btn-sm"
+                      onClick={() => { setFaceFile(null); if (faceRef.current) faceRef.current.value = ''; }}
+                      aria-label="Remove reference face"
+                    >
+                      <X size={15} />
+                    </button>
+                  </div>
+                ) : (
+                  <div
+                    className={styles.faceDrop}
+                    onClick={() => faceRef.current?.click()}
+                    role="button"
+                    tabIndex={0}
+                    aria-label="Upload reference face photo"
+                    onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && faceRef.current?.click()}
+                  >
+                    <ScanFace size={18} className={styles.dropIcon} />
+                    <div className={styles.fileText}>
+                      <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-primary)' }}>
+                        Attach reference portrait (JPG, PNG)
+                      </div>
+                      <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                        If omitted, face verification is marked Not Applicable
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
-            </div>
+            </section>
           </div>
 
-          {/* ── Reference face section ── */}
-          <div className={styles.section}>
-            <h3 className={styles.sectionTitle}>
-              <ScanFace size={16} className={styles.sectionIcon} />
-              Reference Face <span className={styles.optional}>— Optional</span>
-            </h3>
-            <p className={styles.sectionDesc}>
-              Provide a reference portrait to enable biometric face verification against
-              the photo on the document. If omitted, that module will be marked Not Applicable.
-            </p>
-
-            <div
-              className={`${styles.dropZoneSm} ${faceFile ? styles.hasFile : ''}`}
-              onClick={() => faceRef.current?.click()}
-              role="button"
-              tabIndex={0}
-              aria-label="Upload reference face photo"
-              onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && faceRef.current?.click()}
-            >
-              <input ref={faceRef} type="file" accept=".jpg,.jpeg,.png" hidden onChange={e => { const f = e.target.files?.[0]; setFaceFile(f ?? null); }} />
-              {faceFile ? (
-                <div className={styles.fileInfo}>
-                  {facePreview ? (
-                    <img src={facePreview} alt="Reference face preview" className={styles.faceThumb} />
-                  ) : (
-                    <ScanFace size={16} className={styles.faceIcon} />
-                  )}
-                  <div className={styles.fileText}>
-                    <div className={styles.fileName}>{faceFile.name}</div>
-                    <div className={styles.fileMeta}>{formatBytes(faceFile.size)}</div>
+          {/* ── Right Column: Case Configuration & Submit ── */}
+          <div className={styles.col}>
+            <section className="panel">
+              <div className={styles.panelHead}>
+                <h2 className={styles.panelTitle}>3. Case Metadata</h2>
+              </div>
+              <div className={styles.panelBody}>
+                <div>
+                  <div className="label" style={{ marginBottom: 8 }}>Document Category</div>
+                  <div className={styles.typeList} role="radiogroup" aria-label="Document Category">
+                    {DOC_TYPES.map(t => {
+                      const selected = docType === t.value;
+                      return (
+                        <button
+                          key={t.value}
+                          type="button"
+                          className={`${styles.typeOption} ${selected ? styles.typeOptionSelected : ''}`}
+                          onClick={() => setDocType(t.value)}
+                          role="radio"
+                          aria-checked={selected}
+                        >
+                          <div className={styles.typeLeft}>
+                            <span className={styles.radioDot}>
+                              {selected && <span className={styles.radioInner} />}
+                            </span>
+                            <span className={styles.typeName}>{t.label}</span>
+                          </div>
+                          <span className={styles.typeDesc}>{t.hint}</span>
+                        </button>
+                      );
+                    })}
                   </div>
+                </div>
+
+                <div>
+                  <label htmlFor="description" className="label" style={{ display: 'block', marginBottom: 6 }}>
+                    Case Notes (Optional)
+                  </label>
+                  <textarea
+                    id="description"
+                    value={description}
+                    onChange={e => setDescription(e.target.value)}
+                    rows={3}
+                    placeholder="Context, applicant reference, or review notes…"
+                    style={{ width: '100%', resize: 'vertical' }}
+                  />
+                </div>
+
+                <div className={styles.summaryList}>
+                  <div className={styles.summaryRow}>
+                    <span>Document</span>
+                    <span>{file ? file.name : 'Not selected'}</span>
+                  </div>
+                  <div className={styles.summaryRow}>
+                    <span>Category</span>
+                    <span>{selectedCategory?.label}</span>
+                  </div>
+                  <div className={styles.summaryRow}>
+                    <span>Face Match</span>
+                    <span>{faceFile ? 'Included' : 'Skipped (N/A)'}</span>
+                  </div>
+                </div>
+
+                {error && (
+                  <div className={styles.error} role="alert">
+                    <AlertCircle size={15} style={{ flexShrink: 0 }} />
+                    <span>{error}</span>
+                  </div>
+                )}
+
+                <div className={styles.actions}>
+                  <button type="submit" className="btn btn-primary" style={{ width: '100%' }} disabled={!file || loading}>
+                    {loading ? (
+                      <><span className="spinner" /> Uploading…</>
+                    ) : (
+                      <><Play size={14} /> Upload &amp; Start Screening</>
+                    )}
+                  </button>
                   <button
                     type="button"
-                    className={styles.clearBtn}
-                    onClick={e => { e.stopPropagation(); setFaceFile(null); if (faceRef.current) faceRef.current.value = ''; }}
-                    aria-label="Remove reference face"
+                    className="btn btn-ghost"
+                    style={{ width: '100%' }}
+                    disabled={!file || loading}
+                    onClick={() => void submitUpload(false)}
                   >
-                    <X size={14} />
+                    Save Without Analysing
                   </button>
                 </div>
-              ) : (
-                <>
-                  <ScanFace size={16} className={styles.faceIcon} />
-                  <span>Click to add reference face (JPG, PNG)</span>
-                </>
-              )}
-            </div>
-
-            <div className={styles.pipelineHint}>
-              <div className={styles.pipelineHintTitle}>
-                <ShieldCheck size={13} style={{ color: 'var(--accent)' }} />
-                6-Signal Screening Pipeline
               </div>
-              Documents are evaluated across OCR extraction, ELA/noise image forensics,
-              metadata inspection, identity field consistency, optional face matching,
-              and frequency-domain AI manipulation screening.
-            </div>
+            </section>
           </div>
-        </div>
-
-        {error && (
-          <div className={styles.error} role="alert">
-            <AlertCircle size={16} style={{ flexShrink: 0 }} />
-            {error}
-          </div>
-        )}
-
-        <div className={styles.actions}>
-          <button
-            type="button"
-            className="btn btn-ghost"
-            disabled={!file || loading}
-            onClick={() => void submitUpload(false)}
-          >
-            <UploadIcon size={16} /> Save Without Analysing
-          </button>
-          <button type="submit" className="btn btn-primary" disabled={!file || loading}>
-            {loading ? (
-              <><span className="spinner" /> Uploading…</>
-            ) : (
-              <><Play size={16} /> Upload &amp; Start Screening</>
-            )}
-          </button>
-        </div>
-      </form>
+        </form>
+      </div>
     </div>
   );
 }

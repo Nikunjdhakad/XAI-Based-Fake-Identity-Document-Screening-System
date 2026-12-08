@@ -1,10 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import {
-  ArrowLeft, BrainCircuit, Check, ChevronDown, Database,
-  Download, FileSearch, FileText, Fingerprint, Loader2,
-  ScanFace, Shield, X,
-} from 'lucide-react';
+import { Check, Download, Loader2, RotateCcw, X } from 'lucide-react';
 import { api } from '../../api/client';
 import ErrorMessage from '../../components/ErrorMessage/ErrorMessage';
 import { RiskBadge } from '../../components/RiskBadge/RiskBadge';
@@ -18,9 +14,7 @@ import type {
 } from '../../types';
 import styles from './Results.module.css';
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
+type TabKey = 'overview' | 'forensics' | 'ai' | 'ocr_identity' | 'metadata' | 'face';
 
 function formatDate(iso: string) {
   return new Date(iso).toLocaleString('en-GB', {
@@ -48,13 +42,9 @@ function moduleRiskLabel(score: number | null): string {
   return 'LOW';
 }
 
-// ---------------------------------------------------------------------------
-// Risk Gauge
-// ---------------------------------------------------------------------------
-
 function RiskGauge({ score, level }: { score: number | null; level: string | null }) {
   const pct = score != null ? Math.round(score * 100) : 0;
-  const circumference = 2 * Math.PI * 34;
+  const circumference = 2 * Math.PI * 28;
   const offset = circumference - (pct / 100) * circumference;
   const color = level === 'HIGH' ? 'var(--risk-high)'
     : level === 'MEDIUM' ? 'var(--risk-medium)'
@@ -63,11 +53,11 @@ function RiskGauge({ score, level }: { score: number | null; level: string | nul
 
   return (
     <div className={styles.gauge}>
-      <svg className={styles.gaugeSvg} width="80" height="80" viewBox="0 0 80 80">
-        <circle className={styles.gaugeTrack} cx="40" cy="40" r="34" />
+      <svg className={styles.gaugeSvg} width="68" height="68" viewBox="0 0 68 68">
+        <circle className={styles.gaugeTrack} cx="34" cy="34" r="28" />
         <circle
           className={styles.gaugeValue}
-          cx="40" cy="40" r="34"
+          cx="34" cy="34" r="28"
           stroke={color}
           strokeDasharray={circumference}
           strokeDashoffset={score != null ? offset : circumference}
@@ -75,21 +65,15 @@ function RiskGauge({ score, level }: { score: number | null; level: string | nul
       </svg>
       <div className={styles.gaugeCenter}>
         <span className={styles.gaugeScore} style={{ color }}>{score != null ? pct : '—'}</span>
-        <span className={styles.gaugeLabel}>Risk</span>
+        <span className={styles.gaugeLabel}>Score</span>
       </div>
     </div>
   );
 }
 
-// ---------------------------------------------------------------------------
-// Suspicious Region Overlay
-// ---------------------------------------------------------------------------
-
 function RegionOverlay({ regions }: { regions: SuspiciousRegion[] }) {
-  const containerRef = useRef<HTMLDivElement>(null);
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
-
-  if (regions.length === 0) return <div className={styles.noRegions}>No suspicious regions detected.</div>;
+  if (regions.length === 0) return <p className={styles.blockNote}>No suspicious regions flagged by image forensics or AI screening.</p>;
 
   const W = 595;
   const H = 842;
@@ -117,113 +101,85 @@ function RegionOverlay({ regions }: { regions: SuspiciousRegion[] }) {
   }
 
   return (
-    <div className={styles.regionContainer}>
-      <div className={styles.regionWorkspace}>
-        <div className={styles.regionCanvas} ref={containerRef} style={{ aspectRatio: `${W}/${H}` }}>
-          <div className={styles.docOutline} />
-          {regions.map((r, i) => {
-            const left   = (r.x / W) * 100;
-            const top    = (r.y / H) * 100;
-            const width  = (r.width  / W) * 100;
-            const height = (r.height / H) * 100;
-            const color  = regionColor(r.source);
-            const isActive = activeIndex === i;
-            return (
-              <div
-                key={i}
-                className={`${styles.regionBox} ${isActive ? styles.regionBoxActive : ''}`}
-                style={{
-                  left: `${left}%`, top: `${top}%`,
-                  width: `${Math.max(width, 2)}%`, height: `${Math.max(height, 2)}%`,
-                  borderColor: color,
-                  boxShadow: isActive ? `0 0 0 2px ${color}66, 0 0 12px ${color}55` : `0 0 0 1px ${color}22`,
-                }}
-                onMouseEnter={() => setActiveIndex(i)}
-                onMouseLeave={() => setActiveIndex(null)}
-                onClick={() => setActiveIndex(isActive ? null : i)}
-                title={`${r.source}: ${r.description} (conf: ${(r.confidence * 100).toFixed(0)}%)`}
-              >
-                <span className={styles.regionLabel} style={{ background: color }}>
-                  {shortSource(r.source)} {(r.confidence * 100).toFixed(0)}%
-                </span>
-              </div>
-            );
-          })}
-        </div>
-
-        <div className={styles.regionList}>
-          {regions.map((r, i) => {
-            const color = regionColor(r.source);
-            const isActive = activeIndex === i;
-            return (
-              <button
-                key={i}
-                type="button"
-                className={`${styles.regionCard} ${isActive ? styles.regionCardActive : ''}`}
-                onMouseEnter={() => setActiveIndex(i)}
-                onMouseLeave={() => setActiveIndex(null)}
-                onClick={() => setActiveIndex(isActive ? null : i)}
-              >
-                <div className={styles.regionCardTop}>
-                  <span className={styles.regionCardSource}>
-                    <span className={styles.legendDot} style={{ background: color }} />
-                    {r.source.replace(/_/g, ' ')}
-                  </span>
-                  <span className={styles.regionCardConf}>
-                    {(r.confidence * 100).toFixed(0)}% conf
-                  </span>
-                </div>
-                <div className={styles.regionCardDesc}>{r.description}</div>
-                <div className={styles.regionCardCoords}>
-                  x:{Math.round(r.x)} y:{Math.round(r.y)} · {Math.round(r.width)}×{Math.round(r.height)}px
-                </div>
-              </button>
-            );
-          })}
-        </div>
+    <div className={styles.regionWorkspace}>
+      <div className={styles.regionCanvas} style={{ aspectRatio: `${W}/${H}` }}>
+        <div className={styles.docOutline} />
+        {regions.map((r, i) => {
+          const left   = (r.x / W) * 100;
+          const top    = (r.y / H) * 100;
+          const width  = (r.width  / W) * 100;
+          const height = (r.height / H) * 100;
+          const color  = regionColor(r.source);
+          const isActive = activeIndex === i;
+          return (
+            <div
+              key={i}
+              className={`${styles.regionBox} ${isActive ? styles.regionBoxActive : ''}`}
+              style={{
+                left: `${left}%`, top: `${top}%`,
+                width: `${Math.max(width, 2)}%`, height: `${Math.max(height, 2)}%`,
+                borderColor: color,
+                boxShadow: isActive ? `0 0 0 2px ${color}66` : `0 0 0 1px ${color}22`,
+              }}
+              onMouseEnter={() => setActiveIndex(i)}
+              onMouseLeave={() => setActiveIndex(null)}
+              onClick={() => setActiveIndex(isActive ? null : i)}
+              title={`${r.source}: ${r.description} (${(r.confidence * 100).toFixed(0)}%)`}
+            >
+              <span className={styles.regionLabel} style={{ background: color }}>
+                {shortSource(r.source)} {(r.confidence * 100).toFixed(0)}%
+              </span>
+            </div>
+          );
+        })}
       </div>
 
-      <div className={styles.regionLegend}>
-        {Array.from(new Set(regions.map(r => r.source))).map(source => (
-          <div key={source} className={styles.legendItem}>
-            <span className={styles.legendDot} style={{ background: regionColor(source) }} />
-            <span>{source.replace(/_/g, ' ')}</span>
-          </div>
-        ))}
+      <div className={styles.regionList}>
+        {regions.map((r, i) => {
+          const color = regionColor(r.source);
+          const isActive = activeIndex === i;
+          return (
+            <button
+              key={i}
+              type="button"
+              className={`${styles.regionCard} ${isActive ? styles.regionCardActive : ''}`}
+              onMouseEnter={() => setActiveIndex(i)}
+              onMouseLeave={() => setActiveIndex(null)}
+              onClick={() => setActiveIndex(isActive ? null : i)}
+            >
+              <div className={styles.regionCardTop}>
+                <span className={styles.regionCardSource}>
+                  <span className={styles.legendDot} style={{ background: color }} />
+                  {r.source.replace(/_/g, ' ')}
+                </span>
+                <span className={styles.regionCardConf}>{(r.confidence * 100).toFixed(0)}%</span>
+              </div>
+              <div className={styles.regionCardDesc}>{r.description}</div>
+              <div className={styles.regionCardCoords}>
+                x:{Math.round(r.x)} y:{Math.round(r.y)} · {Math.round(r.width)}×{Math.round(r.height)}px
+              </div>
+            </button>
+          );
+        })}
       </div>
     </div>
   );
 }
 
-// ---------------------------------------------------------------------------
-// Module icons
-// ---------------------------------------------------------------------------
-
-const MODULE_ICONS: Record<string, typeof FileSearch> = {
-  ocr: FileSearch, forensics: Fingerprint, metadata: Database,
-  identity: Shield, face: ScanFace, ai: BrainCircuit,
-};
-
-const ALL_MODULE_KEYS = ['ocr', 'forensics', 'metadata', 'identity', 'face', 'ai'] as const;
-
-// ---------------------------------------------------------------------------
-// Main Results page
-// ---------------------------------------------------------------------------
-
 export function Results() {
   const { id } = useParams() as { id?: string };
 
-  const [doc,      setDoc]      = useState(null as DocumentResponse | null);
-  const [task,     setTask]     = useState(null as AnalysisTaskResponse | null);
-  const [risk,     setRisk]     = useState(null as RiskAssessmentResponse | null);
-  const [ocr,      setOcr]      = useState(null as OcrResultResponse | null);
-  const [meta,     setMeta]     = useState(null as MetadataResultResponse | null);
-  const [identity, setIdentity] = useState(null as IdentityConsistencyResponse | null);
-  const [forensics,setForensics]= useState(null as ForensicResultResponse | null);
-  const [face,     setFace]     = useState(null as FaceVerificationResponse | null);
-  const [aiManip,  setAiManip]  = useState(null as AiManipulationResponse | null);
-  const [report,   setReport]   = useState(null as ReportResponse | null);
-  const [openMods, setOpenMods] = useState({} as { [k: string]: boolean });
+  const [doc,      setDoc]      = useState<DocumentResponse | null>(null);
+  const [task,     setTask]     = useState<AnalysisTaskResponse | null>(null);
+  const [risk,     setRisk]     = useState<RiskAssessmentResponse | null>(null);
+  const [ocr,      setOcr]      = useState<OcrResultResponse | null>(null);
+  const [meta,     setMeta]     = useState<MetadataResultResponse | null>(null);
+  const [identity, setIdentity] = useState<IdentityConsistencyResponse | null>(null);
+  const [forensics,setForensics]= useState<ForensicResultResponse | null>(null);
+  const [face,     setFace]     = useState<FaceVerificationResponse | null>(null);
+  const [aiManip,  setAiManip]  = useState<AiManipulationResponse | null>(null);
+  const [report,   setReport]   = useState<ReportResponse | null>(null);
+  const [activeTab, setActiveTab] = useState<TabKey>('overview');
   const [error,    setError]    = useState('');
   const [downloadError, setDownloadError] = useState('');
   const [downloading, setDownloading] = useState(false);
@@ -245,36 +201,8 @@ export function Results() {
     ]).then(([d, t, r, o, m, ident, f, fc, ai, rpt]) => {
       setDoc(d); setTask(t); setRisk(r); setOcr(o); setMeta(m);
       setIdentity(ident); setForensics(f); setFace(fc); setAiManip(ai); setReport(rpt);
-
-      // Evidence-first: auto-expand modules with elevated scores or failures
-      const autoOpen: { [k: string]: boolean } = {};
-      if ((f?.riskScore ?? 0) >= 0.34 || f?.status === 'FAILED') autoOpen['forensics'] = true;
-      if ((m?.evidenceScore ?? 0) >= 0.34 || m?.status === 'FAILED') autoOpen['metadata'] = true;
-      if (ident?.consistent === false || ident?.status === 'FAILED') autoOpen['identity'] = true;
-      if (fc?.status === 'POSSIBLE_MISMATCH' || fc?.status === 'FAILED') autoOpen['face'] = true;
-      if ((ai?.riskScore ?? 0) >= 0.34 || ai?.status === 'FAILED') autoOpen['ai'] = true;
-      if (o?.status === 'FAILED') autoOpen['ocr'] = true;
-      setOpenMods(autoOpen);
     }).catch(e => setError(e.message));
   }, [id]);
-
-  const suspiciousRegions = [
-    ...parseRegions(forensics?.suspiciousRegionsJson),
-    ...parseRegions(aiManip?.suspiciousRegionsJson),
-  ];
-
-  const explanations  = parseStringArray(risk?.explanationJson);
-  const contributions = parseObject(risk?.moduleContributionsJson) as { [k: string]: number | null };
-
-  function toggle(key: string) { setOpenMods(prev => ({ ...prev, [key]: !prev[key] })); }
-
-  const anyOpen = ALL_MODULE_KEYS.some(k => openMods[k]);
-  function toggleAll() {
-    const nextState = !anyOpen;
-    const next: { [k: string]: boolean } = {};
-    for (const k of ALL_MODULE_KEYS) next[k] = nextState;
-    setOpenMods(next);
-  }
 
   async function handleDownloadReport() {
     if (!id || downloading) return;
@@ -290,361 +218,503 @@ export function Results() {
     }
   }
 
-  if (error) return <div className={styles.page}><ErrorMessage message={error} /></div>;
+  if (error) return <div className="page-body"><ErrorMessage message={error} /></div>;
   if (!doc)  return <div className={styles.state}><span className="spinner spinner--lg" /> Loading screening results…</div>;
 
   const analysisComplete = doc.status === 'COMPLETED' || doc.status === 'PARTIALLY_COMPLETED';
   const reportAvailable = report != null;
 
-  const MODULE_ROWS = [
-    { key: 'ocr',       label: 'OCR',                  status: ocr?.status ?? null, score: null },
-    { key: 'forensics', label: 'Image Forensics',      status: forensics?.status ?? null, score: forensics?.riskScore ?? null },
-    { key: 'metadata',  label: 'Metadata',             status: meta?.status ?? null, score: meta?.evidenceScore ?? null },
-    { key: 'identity',  label: 'Identity Consistency', status: identity?.status ?? null, score: null },
-    { key: 'face',      label: 'Face Verification',    status: face?.status ?? null, score: face?.similarity ?? null },
-    { key: 'ai',        label: 'AI Screening',         status: aiManip?.status ?? null, score: aiManip?.riskScore ?? null },
+  const suspiciousRegions = [
+    ...parseRegions(forensics?.suspiciousRegionsJson),
+    ...parseRegions(aiManip?.suspiciousRegionsJson),
   ];
 
+  const explanations  = parseStringArray(risk?.explanationJson);
+  const contributions = parseObject(risk?.moduleContributionsJson) as { [k: string]: number | null };
   const contribEntries = Object.entries(contributions)
     .filter(([, v]) => v != null)
     .sort(([, a], [, b]) => (b ?? 0) - (a ?? 0));
 
-  return (
-    <div className={styles.page}>
-      <nav className={styles.breadcrumb} aria-label="Breadcrumb">
-        <Link to="/history">History</Link>
-        <span className={styles.sep}>/</span>
-        <Link to={`/documents/${id}`}>{doc.filename}</Link>
-        <span className={styles.sep}>/</span>
-        <span>Results</span>
-      </nav>
+  const SIGNAL_ROWS: Array<{ key: string; tab: TabKey; label: string; status: string | null; score: number | null }> = [
+    { key: 'ocr',       tab: 'ocr_identity', label: 'OCR Extraction',       status: ocr?.status ?? null,       score: null },
+    { key: 'forensics', tab: 'forensics',    label: 'Image Forensics',      status: forensics?.status ?? null, score: forensics?.riskScore ?? null },
+    { key: 'metadata',  tab: 'metadata',     label: 'Metadata Inspection',  status: meta?.status ?? null,      score: meta?.evidenceScore ?? null },
+    { key: 'identity',  tab: 'ocr_identity', label: 'Identity Consistency', status: identity?.status ?? null,  score: null },
+    { key: 'face',      tab: 'face',         label: 'Face Verification',    status: face?.status ?? null,      score: face?.similarity ?? null },
+    { key: 'ai',        tab: 'ai',           label: 'AI Screening',         status: aiManip?.status ?? null,   score: aiManip?.riskScore ?? null },
+  ];
 
-      {/* ── Risk header with gauge ── */}
-      <div className={styles.riskHeader} data-level={doc.riskLevel}>
-        <div className={styles.riskLeft}>
-          <span className="label">Screening Result</span>
-          <RiskBadge level={doc.riskLevel} />
-          <StatusBadge status={doc.status} />
-        </div>
-        <div className={styles.gaugeContainer}>
-          <RiskGauge score={risk?.score ?? null} level={doc.riskLevel} />
-          <div className={styles.riskRight}>
-            <span className="label">Risk Score</span>
-            <span className={styles.scoreValue} style={{ color: moduleRiskColor(risk?.score ?? null) }}>
-              {risk ? scorePercent(risk.score) : '—'}
-            </span>
-            {risk && <span className={styles.scoreNote}>v{risk.scoringVersion}</span>}
-            {!risk && <span className={styles.scoreNote}>{analysisComplete ? 'No assessment yet' : 'After analysis'}</span>}
+  const TABS: Array<{ key: TabKey; label: string; dotColor?: string }> = [
+    { key: 'overview',     label: `Overview & Regions (${suspiciousRegions.length})` },
+    { key: 'forensics',    label: 'Image Forensics', dotColor: forensics?.riskScore != null ? moduleRiskColor(forensics.riskScore) : undefined },
+    { key: 'ai',           label: 'AI Screening',    dotColor: aiManip?.riskScore != null ? moduleRiskColor(aiManip.riskScore) : undefined },
+    { key: 'ocr_identity', label: 'OCR & Identity',  dotColor: identity?.consistent === false ? 'var(--risk-high)' : undefined },
+    { key: 'metadata',     label: 'Metadata',        dotColor: meta?.evidenceScore != null ? moduleRiskColor(meta.evidenceScore) : undefined },
+    { key: 'face',         label: 'Face Verification' },
+  ];
+
+  const headline =
+    explanations[0] ??
+    (analysisComplete ? 'Screening complete across enabled modules.' : 'Awaiting screening completion.');
+
+  return (
+    <div>
+      <div className="page-header">
+        <div className="page-header-inner">
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <nav className="breadcrumb" aria-label="Breadcrumb">
+              <Link to="/history">Screenings</Link>
+              <span>/</span>
+              <Link to={`/documents/${id}`}>{doc.filename}</Link>
+              <span>/</span>
+              <span>Results</span>
+            </nav>
+            <div className={styles.titleRow}>
+              <h1 className={styles.docName}>{doc.filename}</h1>
+              <RiskBadge level={doc.riskLevel} />
+              <StatusBadge status={doc.status} />
+            </div>
+          </div>
+
+          <div className={styles.headerActions}>
+            <Link to={`/documents/${id}/analysis`} className="btn btn-ghost btn-sm">
+              <RotateCcw size={13} /> Pipeline &amp; Re-run
+            </Link>
+            {reportAvailable ? (
+              <button className="btn btn-primary btn-sm" onClick={handleDownloadReport} disabled={downloading}>
+                {downloading ? <><Loader2 size={13} className="spinner" /> Downloading…</> : <><Download size={13} /> Download PDF Report</>}
+              </button>
+            ) : (
+              <button className="btn btn-ghost btn-sm" disabled title={analysisComplete ? 'Report unavailable' : 'Generated after analysis'}>
+                <Download size={13} /> Report Pending
+              </button>
+            )}
           </div>
         </div>
       </div>
 
-      {/* ── Document info + Evidence summary ── */}
-      <div className={styles.grid2}>
-        <div className="card">
-          <h3 className={styles.sectionTitle}>
-            <FileText size={16} className={styles.sectionIcon} />
-            Document
-          </h3>
-          <div className={styles.docName}>{doc.filename}</div>
-          <div className={styles.docMeta}>{doc.documentType} · {doc.mimeType}</div>
-          {doc.uploadedAt && <div className={styles.docMeta}>Uploaded {formatDate(doc.uploadedAt)}</div>}
-          {task && (
-            <div style={{ marginTop: 16, fontSize: 12, color: 'var(--text-muted)' }}>
-              Job: <span className="mono">{task.jobId.slice(0, 8)}…</span>
-              {task.startedAt && <> · Started {formatDate(task.startedAt)}</>}
-              {task.completedAt && <> · Completed {formatDate(task.completedAt)}</>}
-            </div>
-          )}
-        </div>
+      <div className="page-body">
+        {downloadError && <ErrorMessage message={downloadError} />}
 
-        <div className="card">
-          <h3 className={styles.sectionTitle}>
-            <Shield size={16} className={styles.sectionIcon} />
-            Evidence Summary
-          </h3>
-          <div className={styles.evidenceTable}>
-            {MODULE_ROWS.map(m => {
-              const Icon = MODULE_ICONS[m.key] ?? FileSearch;
-              return (
-                <div key={m.key} className={styles.evidenceRow}>
-                  <span className={styles.moduleName}>
-                    <Icon size={14} className={styles.moduleIcon} />
-                    {m.label}
-                  </span>
-                  <div className={styles.moduleRight}>
-                    {m.status ? (
-                      <>
-                        {m.score != null && (
-                          <span className={styles.moduleScore} style={{ color: moduleRiskColor(m.score) }}>
-                            {moduleRiskLabel(m.score)}
-                          </span>
-                        )}
-                        <span className={styles.moduleStatus} data-status={m.status}>
-                          {m.status === 'NOT_APPLICABLE' ? 'N/A'
-                            : m.status === 'SUCCESS' ? <Check size={12} />
-                            : m.status === 'FAILED' ? <X size={12} />
-                            : m.status === 'POSSIBLE_MATCH' ? '≈ Match'
-                            : m.status === 'POSSIBLE_MISMATCH' ? '≠ Mismatch'
-                            : m.status}
-                        </span>
-                      </>
+        {/* ── Verdict Strip ── */}
+        <section className={styles.verdictStrip}>
+          <div className={styles.verdictLeft}>
+            <RiskGauge score={risk?.score ?? null} level={doc.riskLevel} />
+            <div style={{ minWidth: 0 }}>
+              <div className={styles.verdictHeadline}>
+                {doc.riskLevel ? `${doc.riskLevel} RISK ASSESSMENT` : 'PENDING ASSESSMENT'}
+              </div>
+              <p className={styles.verdictSub}>{headline}</p>
+            </div>
+          </div>
+
+          <div className={styles.verdictRight}>
+            <div className={styles.scoreBlock}>
+              <span className="label">Composite Score</span>
+              <span className={styles.scoreBig} style={{ color: moduleRiskColor(risk?.score ?? null) }}>
+                {risk ? scorePercent(risk.score) : '—'}
+              </span>
+              <span className={styles.scoreMeta}>
+                {risk ? `Model v${risk.scoringVersion}` : (analysisComplete ? 'Unavailable' : 'Pending')}
+              </span>
+            </div>
+          </div>
+        </section>
+
+        {/* ── Two-Column Forensics Workbench ── */}
+        <div className={styles.workbench}>
+          {/* Left: Tabbed Evidence Panels */}
+          <section className="panel" style={{ overflow: 'hidden' }}>
+            <div className={styles.tabBar} role="tablist" aria-label="Evidence modules">
+              {TABS.map(tab => (
+                <button
+                  key={tab.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === tab.key}
+                  className={`${styles.tabBtn} ${activeTab === tab.key ? styles.tabBtnActive : ''}`}
+                  onClick={() => setActiveTab(tab.key)}
+                >
+                  {tab.dotColor && <span className={styles.tabDot} style={{ background: tab.dotColor }} />}
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            <div className={styles.tabContent}>
+              {activeTab === 'overview' && (
+                <>
+                  <div className={styles.sectionBlock}>
+                    <h2 className={styles.blockHeading}>Risk Explanations</h2>
+                    {explanations.length > 0 ? (
+                      <ul className={styles.explanationList}>
+                        {explanations.map((e, i) => <li key={i} className={styles.explanationItem}>{e}</li>)}
+                      </ul>
                     ) : (
-                      <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                        {analysisComplete ? '—' : 'Pending'}
-                      </span>
+                      <p className={styles.blockNote}>
+                        {analysisComplete ? 'No detailed explanations recorded.' : 'Explanations appear once analysis finishes.'}
+                      </p>
+                    )}
+                    <p className={styles.disclaimer}>
+                      VeriLens provides probabilistic screening assessments — not legal determinations.
+                      Findings indicate potential manipulation and elevated risk rather than definitive proof of authenticity or forgery.
+                    </p>
+                  </div>
+
+                  <div className={styles.sectionBlock}>
+                    <h2 className={styles.blockHeading}>Suspicious Regions ({suspiciousRegions.length})</h2>
+                    {!analysisComplete ? (
+                      <p className={styles.blockNote}>Region coordinates populate after analysis completes.</p>
+                    ) : (
+                      <RegionOverlay regions={suspiciousRegions} />
                     )}
                   </div>
-                </div>
-              );
-            })}
-          </div>
-          {!analysisComplete && <p className={styles.evidenceNote}>Start analysis to populate module results.</p>}
-        </div>
-      </div>
-
-      {/* ── Module contribution bars ── */}
-      {contribEntries.length > 0 && (
-        <div className="card">
-          <h3 className={styles.sectionTitle}>
-            <Shield size={16} className={styles.sectionIcon} />
-            Module Contributions
-          </h3>
-          <div className={styles.contributionBars}>
-            {contribEntries.map(([key, val]) => {
-              const pct = Math.round((val ?? 0) * 100);
-              return (
-                <div key={key} className={styles.contribRow}>
-                  <span className={styles.contribLabel}>{key.replace(/_/g, ' ')}</span>
-                  <div className={styles.contribTrack}>
-                    <div
-                      className={styles.contribFill}
-                      style={{ width: `${pct}%`, background: moduleRiskColor(val) }}
-                    />
-                  </div>
-                  <span className={styles.contribValue}>{pct}%</span>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {/* ── Suspicious region overlay ── */}
-      <div className="card">
-        <h3 className={styles.sectionTitle} style={{ marginBottom: 12 }}>
-          <Fingerprint size={16} className={styles.sectionIcon} />
-          Suspicious Regions
-        </h3>
-        {!analysisComplete ? (
-          <p style={{ color: 'var(--text-secondary)', fontSize: 13 }}>Region overlay will appear after analysis completes.</p>
-        ) : suspiciousRegions.length > 0 ? (
-          <>
-            <p style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 16, lineHeight: 1.6 }}>
-              {suspiciousRegions.length} suspicious region(s) detected. Hover or select a region to highlight its location.
-              Higher confidence indicates stronger indication of potential manipulation.
-            </p>
-            <RegionOverlay regions={suspiciousRegions} />
-          </>
-        ) : (
-          <p style={{ color: 'var(--text-secondary)', fontSize: 13, lineHeight: 1.7 }}>
-            No suspicious regions detected by image forensics or AI screening modules.
-          </p>
-        )}
-      </div>
-
-      {/* ── Risk explanation ── */}
-      <div className="card">
-        <h3 className={styles.sectionTitle} style={{ marginBottom: 12 }}>Risk Explanation</h3>
-        {explanations.length > 0 ? (
-          <ul className={styles.explanationList}>
-            {explanations.map((e, i) => <li key={i} className={styles.explanationItem}>{e}</li>)}
-          </ul>
-        ) : (
-          <p style={{ color: 'var(--text-secondary)', fontSize: 13, lineHeight: 1.8 }}>
-            {analysisComplete ? 'No explanation available.' : 'Risk explanation will appear after analysis completes.'}
-          </p>
-        )}
-        <p className={styles.disclaimer}>
-          VeriLens provides risk assessments — not legal determinations.
-          Results indicate "potential manipulation" and "elevated risk",
-          not definitive proof of authenticity or forgery.
-        </p>
-      </div>
-
-      {/* ── Detailed analysis accordions ── */}
-      <div className="card" style={{ padding: 0 }}>
-        <div className={styles.detailHeader}>
-          <h3>Detailed Analysis</h3>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={toggleAll}>
-            {anyOpen ? 'Collapse All' : 'Expand All'}
-          </button>
-        </div>
-
-        <ModuleAccordion label="OCR" desc="Text extraction and field recognition" open={Boolean(openMods['ocr'])} onToggle={() => toggle('ocr')} status={ocr?.status} moduleKey="ocr">
-          {ocr?.status === 'SUCCESS' && (
-            <div>
-              <p className={styles.detailMeta}>Pages: {ocr.pageCount} · Confidence: {ocr.overallConfidence != null ? (ocr.overallConfidence * 100).toFixed(1) + '%' : '—'} · {ocr.processingTimeMs}ms</p>
-              {ocr.extractedText ? (
-                <pre className={styles.codeBlock}>{ocr.extractedText.slice(0, 1500)}{ocr.extractedText.length > 1500 ? '\n…(truncated)' : ''}</pre>
-              ) : <p className={styles.detailNote}>No text was extracted from this document.</p>}
-            </div>
-          )}
-          {ocr?.status === 'FAILED' && <p className={styles.detailError}>{ocr.errorMessage ?? 'OCR failed.'}</p>}
-          {!ocr && <p className={styles.detailNote}>OCR has not been run for this document.</p>}
-        </ModuleAccordion>
-
-        <ModuleAccordion label="Image Forensics" desc="ELA, noise inconsistency, and edge density analysis" open={Boolean(openMods['forensics'])} onToggle={() => toggle('forensics')} status={forensics?.status} score={forensics?.riskScore ?? null} moduleKey="forensics">
-          {forensics?.status === 'SUCCESS' && (
-            <div>
-              <p className={styles.detailMeta}>
-                Risk score: <strong style={{ color: moduleRiskColor(forensics.riskScore) }}>{scorePercent(forensics.riskScore)}</strong>
-                {' '} · {forensics.processingTimeMs}ms
-              </p>
-              <div className={styles.metricGrid}>
-                <div className={styles.metricTile}>
-                  <span className={styles.metricLabel}>ELA Mean Error</span>
-                  <span className={styles.metricVal}>{forensics.elaMeanError?.toFixed(3) ?? '—'}</span>
-                </div>
-                <div className={styles.metricTile}>
-                  <span className={styles.metricLabel}>Noise Mean / Std</span>
-                  <span className={styles.metricVal}>
-                    {forensics.noiseMean != null ? forensics.noiseMean.toFixed(2) : '—'}
-                    {' / '}
-                    {forensics.noiseStd != null ? forensics.noiseStd.toFixed(2) : '—'}
-                  </span>
-                </div>
-                <div className={styles.metricTile}>
-                  <span className={styles.metricLabel}>Edge Mean / Std</span>
-                  <span className={styles.metricVal}>
-                    {forensics.edgeMean != null ? forensics.edgeMean.toFixed(2) : '—'}
-                    {' / '}
-                    {forensics.edgeStd != null ? forensics.edgeStd.toFixed(2) : '—'}
-                  </span>
-                </div>
-              </div>
-              <FindingsList json={forensics.findingsJson} />
-            </div>
-          )}
-          {forensics?.status === 'FAILED' && <p className={styles.detailError}>{forensics.errorMessage ?? 'Forensics analysis failed.'}</p>}
-          {!forensics && <p className={styles.detailNote}>Image forensics has not been run for this document.</p>}
-        </ModuleAccordion>
-
-        <ModuleAccordion label="Metadata Analysis" desc="File metadata inspection and anomaly detection" open={Boolean(openMods['metadata'])} onToggle={() => toggle('metadata')} status={meta?.status} score={meta?.evidenceScore ?? null} moduleKey="metadata">
-          {meta?.status === 'SUCCESS' && (
-            <div>
-              <p className={styles.detailMeta}>
-                Evidence score: <strong style={{ color: moduleRiskColor(meta.evidenceScore) }}>{scorePercent(meta.evidenceScore)}</strong>
-                {' '} · Metadata available: {meta.available ? 'Yes' : 'No'} · {meta.processingTimeMs}ms
-              </p>
-              <AnomalyList json={meta.anomaliesJson} />
-              <PropertiesBlock json={meta.propertiesJson} />
-            </div>
-          )}
-          {meta?.status === 'FAILED' && <p className={styles.detailError}>{meta.errorMessage ?? 'Metadata analysis failed.'}</p>}
-          {!meta && <p className={styles.detailNote}>Metadata analysis has not been run for this document.</p>}
-        </ModuleAccordion>
-
-        <ModuleAccordion label="Identity Consistency" desc="Internal field validation and date consistency" open={Boolean(openMods['identity'])} onToggle={() => toggle('identity')} status={identity?.status} moduleKey="identity">
-          {identity?.status === 'SUCCESS' && (
-            <div>
-              <p className={styles.detailMeta}>
-                Consistent: <strong style={{ color: identity.consistent ? 'var(--risk-low)' : 'var(--risk-high)' }}>{identity.consistent === true ? 'Yes' : identity.consistent === false ? 'No' : '—'}</strong>
-                {' '} · Failed: HIGH {identity.failedHigh ?? 0} / MED {identity.failedMedium ?? 0} / LOW {identity.failedLow ?? 0} · {identity.processingTimeMs}ms
-              </p>
-              <CheckList json={identity.checksJson} />
-            </div>
-          )}
-          {identity?.status === 'NOT_APPLICABLE' && <p className={styles.detailNote}>No text was extracted by OCR — identity consistency checks could not run.</p>}
-          {identity?.status === 'FAILED' && <p className={styles.detailError}>{identity.errorMessage ?? 'Identity check failed.'}</p>}
-          {!identity && <p className={styles.detailNote}>Identity consistency has not been run for this document.</p>}
-        </ModuleAccordion>
-
-        <ModuleAccordion label="Face Verification" desc="Document face compared to reference image" open={Boolean(openMods['face'])} onToggle={() => toggle('face')} status={face?.status} moduleKey="face">
-          {face && (
-            <div>
-              {face.status === 'NOT_APPLICABLE' ? (
-                <p className={styles.detailNote}>{face.reason ?? 'No reference face was provided — face verification was not performed.'}</p>
-              ) : (
-                <>
-                  <p className={styles.detailMeta}>
-                    Result: <strong>{face.status}</strong>
-                    {face.similarity != null && <> · Similarity: {(face.similarity * 100).toFixed(1)}%</>}
-                    {face.threshold != null && <> · Threshold: {(face.threshold * 100).toFixed(0)}%</>}
-                    {' '} · {face.processingTimeMs}ms
-                  </p>
-                  <div className={styles.metricGrid}>
-                    <div className={styles.metricTile}>
-                      <span className={styles.metricLabel}>Document Face</span>
-                      <span className={styles.metricVal}>
-                        {face.documentFaceDetected === true ? 'Detected' : face.documentFaceDetected === false ? 'Not Detected' : '—'}
-                      </span>
-                    </div>
-                    <div className={styles.metricTile}>
-                      <span className={styles.metricLabel}>Reference Face</span>
-                      <span className={styles.metricVal}>
-                        {face.referenceFaceDetected === true ? 'Detected' : face.referenceFaceDetected === false ? 'Not Detected' : '—'}
-                      </span>
-                    </div>
-                  </div>
-                  {face.note && <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 8 }}>{face.note}</p>}
-                  {face.errorMessage && <p className={styles.detailError}>{face.errorMessage}</p>}
                 </>
               )}
-            </div>
-          )}
-          {!face && <p className={styles.detailNote}>Face verification has not been run for this document.</p>}
-        </ModuleAccordion>
 
-        <ModuleAccordion label="AI Screening" desc="Frequency-domain and statistical AI manipulation detection" open={Boolean(openMods['ai'])} onToggle={() => toggle('ai')} status={aiManip?.status} score={aiManip?.riskScore ?? null} moduleKey="ai">
-          {aiManip?.status === 'SUCCESS' && (
-            <div>
-              <p className={styles.detailMeta}>
-                Risk: <strong style={{ color: moduleRiskColor(aiManip.riskScore) }}>{scorePercent(aiManip.riskScore)}</strong>
-                {' '} · Type: {aiManip.manipulationType ?? '—'} · Confidence: {aiManip.confidence != null ? (aiManip.confidence * 100).toFixed(0) + '%' : '—'} · {aiManip.processingTimeMs}ms
-              </p>
-              <FindingsList json={aiManip.findingsJson} />
-              <ModelInfoBlock json={aiManip.modelInfoJson} />
-            </div>
-          )}
-          {aiManip?.status === 'FAILED' && <p className={styles.detailError}>{aiManip.errorMessage ?? 'AI manipulation screening failed.'}</p>}
-          {!aiManip && <p className={styles.detailNote}>AI manipulation screening has not been run for this document.</p>}
-        </ModuleAccordion>
-      </div>
+              {activeTab === 'forensics' && (
+                <div className={styles.sectionBlock}>
+                  <h2 className={styles.blockHeading}>Image Forensics Telemetry</h2>
+                  {forensics?.status === 'SUCCESS' ? (
+                    <>
+                      <div className={styles.metricGrid}>
+                        <div className={styles.metricTile}>
+                          <span className={styles.metricLabel}>Risk Score</span>
+                          <span className={styles.metricVal} style={{ color: moduleRiskColor(forensics.riskScore) }}>
+                            {scorePercent(forensics.riskScore)}
+                          </span>
+                        </div>
+                        <div className={styles.metricTile}>
+                          <span className={styles.metricLabel}>ELA Mean Error</span>
+                          <span className={styles.metricVal}>{forensics.elaMeanError?.toFixed(3) ?? '—'}</span>
+                        </div>
+                        <div className={styles.metricTile}>
+                          <span className={styles.metricLabel}>Noise Mean / Std</span>
+                          <span className={styles.metricVal}>
+                            {forensics.noiseMean != null ? forensics.noiseMean.toFixed(2) : '—'}
+                            {' / '}
+                            {forensics.noiseStd != null ? forensics.noiseStd.toFixed(2) : '—'}
+                          </span>
+                        </div>
+                        <div className={styles.metricTile}>
+                          <span className={styles.metricLabel}>Edge Mean / Std</span>
+                          <span className={styles.metricVal}>
+                            {forensics.edgeMean != null ? forensics.edgeMean.toFixed(2) : '—'}
+                            {' / '}
+                            {forensics.edgeStd != null ? forensics.edgeStd.toFixed(2) : '—'}
+                          </span>
+                        </div>
+                        <div className={styles.metricTile}>
+                          <span className={styles.metricLabel}>Latency</span>
+                          <span className={styles.metricVal}>{forensics.processingTimeMs ?? '—'}ms</span>
+                        </div>
+                      </div>
+                      <h3 className={styles.blockHeading} style={{ marginTop: 6 }}>Findings</h3>
+                      <FindingsList json={forensics.findingsJson} />
+                    </>
+                  ) : forensics?.status === 'FAILED' ? (
+                    <p className={styles.detailError}>{forensics.errorMessage ?? 'Image forensics failed.'}</p>
+                  ) : (
+                    <p className={styles.blockNote}>Image forensics has not been run for this document.</p>
+                  )}
+                </div>
+              )}
 
-      {/* ── Report card ── */}
-      {reportAvailable && (
-        <div className={styles.reportCard}>
-          <div className={styles.reportInfo}>
-            <div className={styles.reportIconWrap}><FileText size={18} /></div>
-            <div>
-              <div className={styles.reportTitle}>Screening Report Available</div>
-              <div className={styles.reportMeta}>
-                Generated {formatDate(report.generatedAt)}
-                {report.fileSize != null && <> · {(report.fileSize / 1024).toFixed(0)} KB</>}
-                {' '} · {report.format}
+              {activeTab === 'ai' && (
+                <div className={styles.sectionBlock}>
+                  <h2 className={styles.blockHeading}>AI Manipulation Screening</h2>
+                  {aiManip?.status === 'SUCCESS' ? (
+                    <>
+                      <div className={styles.metricGrid}>
+                        <div className={styles.metricTile}>
+                          <span className={styles.metricLabel}>Risk Score</span>
+                          <span className={styles.metricVal} style={{ color: moduleRiskColor(aiManip.riskScore) }}>
+                            {scorePercent(aiManip.riskScore)}
+                          </span>
+                        </div>
+                        <div className={styles.metricTile}>
+                          <span className={styles.metricLabel}>Manipulation Type</span>
+                          <span className={styles.metricVal}>{aiManip.manipulationType ?? '—'}</span>
+                        </div>
+                        <div className={styles.metricTile}>
+                          <span className={styles.metricLabel}>Confidence</span>
+                          <span className={styles.metricVal}>
+                            {aiManip.confidence != null ? `${(aiManip.confidence * 100).toFixed(0)}%` : '—'}
+                          </span>
+                        </div>
+                        <div className={styles.metricTile}>
+                          <span className={styles.metricLabel}>Latency</span>
+                          <span className={styles.metricVal}>{aiManip.processingTimeMs ?? '—'}ms</span>
+                        </div>
+                      </div>
+                      <h3 className={styles.blockHeading} style={{ marginTop: 6 }}>Signal Findings</h3>
+                      <FindingsList json={aiManip.findingsJson} />
+                      <ModelInfoBlock json={aiManip.modelInfoJson} />
+                    </>
+                  ) : aiManip?.status === 'FAILED' ? (
+                    <p className={styles.detailError}>{aiManip.errorMessage ?? 'AI manipulation screening failed.'}</p>
+                  ) : (
+                    <p className={styles.blockNote}>AI manipulation screening has not been run for this document.</p>
+                  )}
+                </div>
+              )}
+
+              {activeTab === 'ocr_identity' && (
+                <>
+                  <div className={styles.sectionBlock}>
+                    <h2 className={styles.blockHeading}>OCR Text Extraction</h2>
+                    {ocr?.status === 'SUCCESS' ? (
+                      <>
+                        <div className={styles.metricGrid}>
+                          <div className={styles.metricTile}>
+                            <span className={styles.metricLabel}>Pages</span>
+                            <span className={styles.metricVal}>{ocr.pageCount ?? 0}</span>
+                          </div>
+                          <div className={styles.metricTile}>
+                            <span className={styles.metricLabel}>Confidence</span>
+                            <span className={styles.metricVal}>
+                              {ocr.overallConfidence != null ? `${(ocr.overallConfidence * 100).toFixed(1)}%` : '—'}
+                            </span>
+                          </div>
+                          <div className={styles.metricTile}>
+                            <span className={styles.metricLabel}>Latency</span>
+                            <span className={styles.metricVal}>{ocr.processingTimeMs ?? '—'}ms</span>
+                          </div>
+                        </div>
+                        {ocr.extractedText ? (
+                          <pre className={styles.codeBlock}>
+                            {ocr.extractedText.slice(0, 2500)}
+                            {ocr.extractedText.length > 2500 ? '\n…(truncated)' : ''}
+                          </pre>
+                        ) : (
+                          <p className={styles.blockNote}>No readable text was extracted from this document.</p>
+                        )}
+                      </>
+                    ) : ocr?.status === 'FAILED' ? (
+                      <p className={styles.detailError}>{ocr.errorMessage ?? 'OCR failed.'}</p>
+                    ) : (
+                      <p className={styles.blockNote}>OCR has not been run for this document.</p>
+                    )}
+                  </div>
+
+                  <div className={styles.sectionBlock}>
+                    <h2 className={styles.blockHeading}>Identity Consistency Checks</h2>
+                    {identity?.status === 'SUCCESS' ? (
+                      <>
+                        <div className={styles.metricGrid}>
+                          <div className={styles.metricTile}>
+                            <span className={styles.metricLabel}>Consistent</span>
+                            <span
+                              className={styles.metricVal}
+                              style={{ color: identity.consistent ? 'var(--risk-low)' : 'var(--risk-high)' }}
+                            >
+                              {identity.consistent === true ? 'Yes' : identity.consistent === false ? 'No' : '—'}
+                            </span>
+                          </div>
+                          <div className={styles.metricTile}>
+                            <span className={styles.metricLabel}>Failed (H / M / L)</span>
+                            <span className={styles.metricVal}>
+                              {identity.failedHigh ?? 0} / {identity.failedMedium ?? 0} / {identity.failedLow ?? 0}
+                            </span>
+                          </div>
+                          <div className={styles.metricTile}>
+                            <span className={styles.metricLabel}>Latency</span>
+                            <span className={styles.metricVal}>{identity.processingTimeMs ?? '—'}ms</span>
+                          </div>
+                        </div>
+                        <CheckList json={identity.checksJson} />
+                      </>
+                    ) : identity?.status === 'NOT_APPLICABLE' ? (
+                      <p className={styles.blockNote}>No text was extracted by OCR — identity consistency checks were skipped.</p>
+                    ) : identity?.status === 'FAILED' ? (
+                      <p className={styles.detailError}>{identity.errorMessage ?? 'Identity check failed.'}</p>
+                    ) : (
+                      <p className={styles.blockNote}>Identity consistency has not been run for this document.</p>
+                    )}
+                  </div>
+                </>
+              )}
+
+              {activeTab === 'metadata' && (
+                <div className={styles.sectionBlock}>
+                  <h2 className={styles.blockHeading}>Metadata Inspection</h2>
+                  {meta?.status === 'SUCCESS' ? (
+                    <>
+                      <div className={styles.metricGrid}>
+                        <div className={styles.metricTile}>
+                          <span className={styles.metricLabel}>Evidence Score</span>
+                          <span className={styles.metricVal} style={{ color: moduleRiskColor(meta.evidenceScore) }}>
+                            {scorePercent(meta.evidenceScore)}
+                          </span>
+                        </div>
+                        <div className={styles.metricTile}>
+                          <span className={styles.metricLabel}>Metadata Present</span>
+                          <span className={styles.metricVal}>{meta.available ? 'Yes' : 'No'}</span>
+                        </div>
+                        <div className={styles.metricTile}>
+                          <span className={styles.metricLabel}>Latency</span>
+                          <span className={styles.metricVal}>{meta.processingTimeMs ?? '—'}ms</span>
+                        </div>
+                      </div>
+                      <h3 className={styles.blockHeading} style={{ marginTop: 4 }}>Anomalies</h3>
+                      <AnomalyList json={meta.anomaliesJson} />
+                      <PropertiesBlock json={meta.propertiesJson} />
+                    </>
+                  ) : meta?.status === 'FAILED' ? (
+                    <p className={styles.detailError}>{meta.errorMessage ?? 'Metadata analysis failed.'}</p>
+                  ) : (
+                    <p className={styles.blockNote}>Metadata analysis has not been run for this document.</p>
+                  )}
+                </div>
+              )}
+
+              {activeTab === 'face' && (
+                <div className={styles.sectionBlock}>
+                  <h2 className={styles.blockHeading}>Biometric Face Verification</h2>
+                  {face ? (
+                    face.status === 'NOT_APPLICABLE' ? (
+                      <p className={styles.blockNote}>
+                        {face.reason ?? 'No reference face portrait was provided — face verification was marked Not Applicable.'}
+                      </p>
+                    ) : (
+                      <>
+                        <div className={styles.metricGrid}>
+                          <div className={styles.metricTile}>
+                            <span className={styles.metricLabel}>Result</span>
+                            <span className={styles.metricVal}>{face.status}</span>
+                          </div>
+                          <div className={styles.metricTile}>
+                            <span className={styles.metricLabel}>Similarity</span>
+                            <span className={styles.metricVal}>
+                              {face.similarity != null ? `${(face.similarity * 100).toFixed(1)}%` : '—'}
+                            </span>
+                          </div>
+                          <div className={styles.metricTile}>
+                            <span className={styles.metricLabel}>Threshold</span>
+                            <span className={styles.metricVal}>
+                              {face.threshold != null ? `${(face.threshold * 100).toFixed(0)}%` : '—'}
+                            </span>
+                          </div>
+                          <div className={styles.metricTile}>
+                            <span className={styles.metricLabel}>Document Face</span>
+                            <span className={styles.metricVal}>
+                              {face.documentFaceDetected === true ? 'Detected' : face.documentFaceDetected === false ? 'Missing' : '—'}
+                            </span>
+                          </div>
+                          <div className={styles.metricTile}>
+                            <span className={styles.metricLabel}>Reference Face</span>
+                            <span className={styles.metricVal}>
+                              {face.referenceFaceDetected === true ? 'Detected' : face.referenceFaceDetected === false ? 'Missing' : '—'}
+                            </span>
+                          </div>
+                        </div>
+                        {face.note && <p className={styles.blockNote}>{face.note}</p>}
+                        {face.errorMessage && <p className={styles.detailError}>{face.errorMessage}</p>}
+                      </>
+                    )
+                  ) : (
+                    <p className={styles.blockNote}>Face verification has not been run for this document.</p>
+                  )}
+                </div>
+              )}
+            </div>
+          </section>
+
+          {/* Right: Inspector Rail */}
+          <aside className={styles.rail}>
+            <section className="panel" style={{ overflow: 'hidden' }}>
+              <div className={styles.railHead}>
+                <h2 className={styles.railTitle}>Module Signals</h2>
               </div>
-            </div>
-          </div>
+              <div className={styles.signalList}>
+                {SIGNAL_ROWS.map(m => (
+                  <button
+                    key={m.key}
+                    type="button"
+                    className={styles.signalRow}
+                    onClick={() => setActiveTab(m.tab)}
+                  >
+                    <span className={styles.signalName}>{m.label}</span>
+                    <span className={styles.signalRight}>
+                      {m.score != null && (
+                        <span style={{ color: moduleRiskColor(m.score), fontWeight: 600 }}>
+                          {moduleRiskLabel(m.score)}
+                        </span>
+                      )}
+                      {m.status === 'SUCCESS' ? (
+                        <Check size={13} style={{ color: 'var(--risk-low)' }} />
+                      ) : m.status === 'FAILED' ? (
+                        <X size={13} style={{ color: 'var(--risk-high)' }} />
+                      ) : (
+                        <span style={{ color: 'var(--text-muted)' }}>
+                          {m.status === 'NOT_APPLICABLE' ? 'N/A' : (m.status ?? (analysisComplete ? '—' : 'Pending'))}
+                        </span>
+                      )}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </section>
+
+            {contribEntries.length > 0 && (
+              <section className="panel">
+                <div className={styles.railHead}>
+                  <h2 className={styles.railTitle}>Risk Contributions</h2>
+                </div>
+                <div className={styles.contribBody}>
+                  {contribEntries.map(([key, val]) => {
+                    const pct = Math.round((val ?? 0) * 100);
+                    return (
+                      <div key={key} className={styles.contribRow}>
+                        <span className={styles.contribLabel}>{key.replace(/_/g, ' ')}</span>
+                        <div className={styles.contribTrack}>
+                          <div className={styles.contribFill} style={{ width: `${pct}%`, background: moduleRiskColor(val) }} />
+                        </div>
+                        <span className={styles.contribVal}>{pct}%</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
+
+            <section className="panel">
+              <div className={styles.railHead}>
+                <h2 className={styles.railTitle}>Case &amp; Report</h2>
+              </div>
+              <div>
+                <div className={styles.metaRow}>
+                  <span className={styles.metaKey}>Category</span>
+                  <span className={styles.metaVal}>{doc.documentType}</span>
+                </div>
+                <div className={styles.metaRow}>
+                  <span className={styles.metaKey}>MIME Type</span>
+                  <span className={`mono ${styles.metaVal}`}>{doc.mimeType}</span>
+                </div>
+                {doc.uploadedAt && (
+                  <div className={styles.metaRow}>
+                    <span className={styles.metaKey}>Uploaded</span>
+                    <span className={`num ${styles.metaVal}`}>{formatDate(doc.uploadedAt)}</span>
+                  </div>
+                )}
+                {task && (
+                  <div className={styles.metaRow}>
+                    <span className={styles.metaKey}>Job ID</span>
+                    <span className={`mono ${styles.metaVal}`}>{task.jobId.slice(0, 8)}</span>
+                  </div>
+                )}
+                {report && (
+                  <div className={styles.metaRow}>
+                    <span className={styles.metaKey}>PDF Report</span>
+                    <span className={`mono ${styles.metaVal}`}>
+                      {report.fileSize != null ? `${(report.fileSize / 1024).toFixed(0)} KB` : 'Ready'}
+                    </span>
+                  </div>
+                )}
+              </div>
+            </section>
+          </aside>
         </div>
-      )}
-
-      {downloadError && <ErrorMessage message={downloadError} />}
-
-      {/* ── Actions ── */}
-      <div className={styles.actions}>
-        {reportAvailable ? (
-          <button className="btn btn-primary" onClick={handleDownloadReport} disabled={downloading}>
-            {downloading ? <><Loader2 size={16} /> Downloading…</> : <><Download size={16} /> Download Report</>}
-          </button>
-        ) : (
-          <button className="btn btn-ghost" disabled title={analysisComplete ? 'Report is being generated…' : 'Report is generated after analysis completes'}>
-            <Download size={16} /> Download Report
-          </button>
-        )}
-        <Link to={`/documents/${id}/analysis`} className="btn btn-ghost">
-          <ArrowLeft size={16} /> Pipeline &amp; Re-run
-        </Link>
       </div>
     </div>
   );
@@ -654,36 +724,9 @@ export function Results() {
 // Sub-components
 // ---------------------------------------------------------------------------
 
-interface AccordionProps {
-  label: string; desc: string; open: boolean;
-  onToggle: () => void; status?: string | null;
-  score?: number | null; moduleKey: string; children: React.ReactNode;
-}
-
-function ModuleAccordion({ label, desc, open, onToggle, status, score, moduleKey, children }: AccordionProps) {
-  const Icon = MODULE_ICONS[moduleKey] ?? FileSearch;
-  return (
-    <div className={styles.accordion}>
-      <button className={styles.accordionBtn} onClick={onToggle} aria-expanded={open}>
-        <Icon size={16} className={styles.accordionIcon} />
-        <span className={styles.accordionLabel}>{label}</span>
-        <span className={styles.accordionDesc}>{desc}</span>
-        {score != null && <span className={styles.accordionScore} style={{ color: moduleRiskColor(score) }}>{moduleRiskLabel(score)}</span>}
-        {status && (
-          <span className={styles.accordionStatus} data-status={status}>
-            {status === 'SUCCESS' ? <Check size={12} /> : status === 'FAILED' ? <X size={12} /> : status === 'NOT_APPLICABLE' ? 'N/A' : status}
-          </span>
-        )}
-        <ChevronDown size={14} className={`${styles.chevron} ${open ? styles.chevronOpen : ''}`} />
-      </button>
-      {open && <div className={styles.accordionBody}>{children}</div>}
-    </div>
-  );
-}
-
 function FindingsList({ json }: { json: string | null | undefined }) {
   const findings = parseArray(json);
-  if (findings.length === 0) return <p className={styles.detailNote}>No findings recorded.</p>;
+  if (findings.length === 0) return <p className={styles.blockNote}>No findings recorded.</p>;
   return (
     <div className={styles.findingsList}>
       {findings.map((item, i) => {
@@ -702,7 +745,7 @@ function FindingsList({ json }: { json: string | null | undefined }) {
 
 function AnomalyList({ json }: { json: string | null | undefined }) {
   const anomalies = parseArray(json);
-  if (anomalies.length === 0) return <p className={styles.detailNote}>No anomalies detected.</p>;
+  if (anomalies.length === 0) return <p className={styles.blockNote}>No metadata anomalies detected.</p>;
   return (
     <div className={styles.findingsList}>
       {anomalies.map((item, i) => {
@@ -721,7 +764,7 @@ function AnomalyList({ json }: { json: string | null | undefined }) {
 
 function CheckList({ json }: { json: string | null | undefined }) {
   const checks = parseArray(json);
-  if (checks.length === 0) return <p className={styles.detailNote}>No checks recorded.</p>;
+  if (checks.length === 0) return <p className={styles.blockNote}>No consistency checks recorded.</p>;
   return (
     <div className={styles.findingsList}>
       {checks.map((item, i) => {
@@ -745,14 +788,17 @@ function PropertiesBlock({ json }: { json: string | null | undefined }) {
   const keys = Object.keys(props).filter(k => props[k] != null && typeof props[k] !== 'object');
   if (keys.length === 0) return null;
   return (
-    <dl className={styles.propList}>
-      {keys.map(k => (
-        <span key={k} className={styles.propItem}>
-          <dt>{k}</dt>
-          <dd className="mono">{String(props[k])}</dd>
-        </span>
-      ))}
-    </dl>
+    <div style={{ marginTop: 8 }}>
+      <h3 className={styles.blockHeading} style={{ marginBottom: 8 }}>Extracted Properties</h3>
+      <div className={styles.propGrid}>
+        {keys.map(k => (
+          <div key={k} className={styles.propCard}>
+            <div className={styles.propKey}>{k}</div>
+            <div className={styles.propVal}>{String(props[k])}</div>
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -762,9 +808,9 @@ function ModelInfoBlock({ json }: { json: string | null | undefined }) {
   const rawLimitations = info['limitations'];
   const limitations: string[] = Array.isArray(rawLimitations) ? (rawLimitations as string[]) : [];
   return (
-    <div className={styles.modelInfo}>
-      <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: '12px 0 4px' }}>
-        Model: <strong>{String(info['name'] ?? '')}</strong> v{String(info['version'] ?? '')}
+    <div style={{ marginTop: 8 }}>
+      <p style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+        Model: <strong style={{ color: 'var(--text-secondary)' }}>{String(info['name'] ?? '')}</strong> v{String(info['version'] ?? '')}
       </p>
       {limitations.length > 0 && (
         <ul className={styles.limitationList}>
